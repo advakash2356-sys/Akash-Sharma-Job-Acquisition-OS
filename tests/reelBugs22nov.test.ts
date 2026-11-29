@@ -1380,5 +1380,23 @@ test('offer: retest-16 — return-plus-custody tails are not clean; ordinary den
   assert.equal(docTier('The notice period is 90 days and joining is on 1 April 2027.'), 'clean');
 });
 
+test('offer: retest-17 — hyphen/mark-list/parchment subjects and generic return/copy/denial', () => {
+  assert.notEqual(docTier('Mark lists are lodged with the registrar and are released only when the lock-in expires.'), 'clean');
+  assert.notEqual(docTier('प्रमाण-पत्र, नियुक्ति परिपत्र।\n\nये सेवा-बंध समाप्त होने तक हमारे पास रहेंगे।'), 'clean');
+  assert.notEqual(docTier('Hand the photocopies back immediately — the graduation parchment stays with Staff Cell till the bonded term is served.'), 'clean');
+  assert.equal(docTier('Graduation papers go across the hall counter and come straight back into your folder.'), 'clean');
+  assert.equal(docTier('Marksheets pass across the marine counter and you leave with every sheet that sitting.'), 'clean');
+  assert.equal(docTier("The diploma is checked at the yard's pass office and placed back in your pouch immediately."), 'clean');
+  assert.equal(docTier('Once the green lamp flashes, the diploma is handed back and you leave with it.'), 'clean');
+  assert.equal(docTier('The office keeps xeroxes only. Graduation papers are not taken into any deposit.'), 'clean');
+  assert.equal(docTier('Photocopy hi is daftar ki file mein jayegi. Original rakhne ki koi zaroorat nahi.'), 'clean');
+  assert.equal(docTier('Photocopies are all the trade cell keeps. Originals are not couriered to this address.'), 'clean');
+  assert.equal(docTier('The country of origin is India.'), 'clean');
+  assert.equal(docTier('The notice period is 90 days and joining is on 1 April 2027.'), 'clean');
+  assert.equal(docTier('The office keeps only copies. Probation is two years. You carry the diploma home the same afternoon.'), 'amber');
+  assert.notEqual(docTier('View the diploma at the induction kiosk. The originals are locked away. Carry the set away the same morning.'), 'clean');
+});
+
+
 
 
