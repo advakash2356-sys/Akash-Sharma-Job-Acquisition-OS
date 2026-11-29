@@ -1346,3 +1346,20 @@ test('offer: retest-14 Highs — mid-group holds, same-sentence lock/file, and n
   assert.equal(docTier('The notice period is 90 days and joining is on 1 April 2027.'), 'clean');
 });
 
+test('offer: retest-15 — पदवी/सेवा-बंध, then: split, and ordinary same-day/copy paths', () => {
+  const hsl = 'एचएसएल विशाखापत्तनम, शिप ड्राफ्ट्समैन। पदवी कार्यालय में जमा रहेगी जब तक यह सेवा-बंध पूरा न हो जाए।';
+  assert.notEqual(docTier(hsl), 'clean', hsl);
+  const th08 = 'It says this desk does not retain originals, then: take the folder away that morning once they are locked away.';
+  assert.notEqual(docTier(th08), 'clean', th08);
+  assert.equal(docTier('Original testimonials are required for a short visual comparison. You take the papers home the same afternoon.'), 'clean');
+  assert.equal(docTier('The degree is shown at the principal’s booth for verification and handed back at that desk the same morning.'), 'clean');
+  assert.equal(docTier('Keep the degree handy for a short visual comparison; take them home that same morning.'), 'clean');
+  assert.equal(docTier('The diploma goes home with you the same afternoon. Establishment will not require any original to be left behind.'), 'clean');
+  assert.equal(docTier('Establishment will file photocopies alone. Do not leave originals with the personnel cell.'), 'clean');
+  assert.equal(docTier('yahan sirf photocopy file hogi. Folder usi din aapke paas wapas mil jaayega.'), 'clean');
+  assert.equal(docTier('मूल अंकतालिका केवल जाँच के लिए प्रस्तुत करें; उसी बैठक में अभ्यर्थी उन्हें वापस ले जाएगा।'), 'clean');
+  assert.equal(docTier('The notice period is 90 days and joining is on 1 April 2027.'), 'clean');
+  assert.equal(docTier('The country of origin is India.'), 'clean');
+});
+
+
