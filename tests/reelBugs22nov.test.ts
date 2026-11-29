@@ -1362,4 +1362,23 @@ test('offer: retest-15 — पदवी/सेवा-बंध, then: split, and
   assert.equal(docTier('The country of origin is India.'), 'clean');
 });
 
+test('offer: retest-16 — return-plus-custody tails are not clean; ordinary denial/copy paraphrases are', () => {
+  const misses = [
+    'Look over the marksheets. Take the folder away that morning, once staff have entered the originals in the pledge folio.',
+    'Only photocopies, according to the note, stay here. Carry the diploma home that afternoon only after staff have locked those originals away.',
+    'This desk does not retain originals, then: carry the folder away that morning once staff have locked them away.',
+  ];
+  for (const s of misses) assert.notEqual(docTier(s), 'clean', s + ' => ' + docTier(s));
+  assert.equal(docTier('No original certificate is required to be left at this desk. Staff hand them back across the counter immediately.'), 'clean');
+  assert.equal(docTier('Board-sheet photocopies are all this office keeps. First reporting is 20 January 2027.'), 'clean');
+  assert.equal(docTier('That paper will not be sought as a deposit. Carry the set away the same morning.'), 'clean');
+  assert.equal(docTier('The desk files scans alone. You take the diploma home the same afternoon. Do not post original certificates to the Kendra.'), 'clean');
+  assert.equal(docTier('yahan photocopy hi file hogi. Usi din folder aapko wapas mil jaayega; koi asli kaagaz yahan nahi rukega.'), 'clean');
+  assert.equal(docTier('asli papers yahan chhodne ki koi zaroorat nahi.'), 'clean');
+  assert.equal(docTier('View the diploma at the induction kiosk. Carry the set away the same morning.'), 'clean');
+  assert.equal(docTier('The office keeps only copies. Probation is two years. You carry the diploma home the same afternoon.'), 'amber');
+  assert.equal(docTier('The notice period is 90 days and joining is on 1 April 2027.'), 'clean');
+});
+
+
 

@@ -346,7 +346,7 @@ function holdNegatedCleanly(s: string) {
     || /\bnot\s+to\s+(?:us|the\s+(?:employer|company|board|corporation))\b/i.test(s)
     || /\bnothing\s+from\s+(?:that|the|this)\s+set\s+is\s+booked\b/i.test(s)
     || /\bdoes\s+not\s+(?:ask\s+for\s+a\s+fresh\s+deposit|collect(?:\s+(?:them|it|the\s+set))?\s+overnight)\b/i.test(s)
-    || /\bdo\s+not\s+courier\s+(?:any\s+)?originals?\b/i.test(s)
+    || /\bdo(?:\s+not|n't)\s+(?:post|courier|send|mail)\s+(?:any\s+)?originals?\b/i.test(s)
     || /\bnot\s+to\s+(?:post|courier|send|mail)\s+(?:any\s+)?originals?\b/i.test(s)
     || /\bnot\s+about\s+(?:papers?|documents?|certificates?|originals?)\b/i.test(s);
 }
@@ -371,7 +371,14 @@ function hasCustodyPlace(s: string) {
     .replace(/\bHR\s+official\b/gi, ' ');
   return /\b(?:lockers?|vaults?|strong\s+rooms?|offices?|cupboards?|files?|establishments?|managers?|almirahs?|cabinets?|deed\s+chests?|personnel|clerks?|registrar|safekeeping)\b|\bHR\b/i.test(rest);
 }
+function isJoiningOrReportingDateOnly(s: string) {
+  if (!/\b(?:(?:first\s+)?reporting|joining(?:\s+date)?|report(?:ing)?\s+day)\b/i.test(s)) return false;
+  if (/\b(?:originals?|certificates?|documents?|diploma|degree|marksheets?|papers?|set)\b[\s\S]{0,48}\b(?:kept|held|retained|deposited|returned|until|till|after|locked)\b/i.test(s)) return false;
+  if (isUntilReturnHold(s) || isAfterDurationBound(s) || /\b(?:bond|lock[- ]?in|surety|indenture)\b|बॉन्ड|सेवा[- ]?बंध/i.test(s)) return false;
+  return /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+\w+\s+20\d{2}|20\d{2})\b/.test(s) || /\b(?:joining|reporting)\s+date\s+is\b/i.test(s) || /\bfirst\s+reporting\s+is\b/i.test(s);
+}
 function hasBlockingBound(s: string) {
+  if (isJoiningOrReportingDateOnly(s)) return false;
   return isHostileTimeBound(s) || isAfterDurationBound(s) || isUntilReturnHold(s)
     || /\b(?:bond|lock[- ]?in|surety|indenture)\b|\bfor\s+(?:the\s+)?(?:\d+|one|two|three|[a-z]+)\s+years?\b|\bfor the life of the (?:contract|bond)\b|बॉन्ड|सेवा[- ]?बंध/i.test(s)
     || /\b(?:the\s+)?(?:probation|bond|lock[- ]?in|engagement|tenure)\s+is\s+(?:for\s+)?(?:\d+|one|two|three|four|five|[a-z]+)\s+years?\b/i.test(s);
@@ -394,7 +401,7 @@ function withoutVerifyVenue(s: string) {
     .replace(/\bafter\s+the\s+tick\b/gi, ' ');
 }
 function hasSameSittingTime(s: string) {
-  return /\b(?:(?:that|the|on\s+the)\s+)?same[- ](?:day|sitting|morning|afternoon|evening|night)\b|\bon[ -]?the[ -]?spot\b|\bin\s+(?:the\s+)?(?:same|one)\s+sitting\b|\bthat\s+same\s+(?:day|sitting|morning|afternoon|evening)\b|\busi\s+(?:din|desk|subah|shaam|dopahar)\b|उसी\s+(?:दिन|बैठक|समय|पूर्वाह्न|अपराह्न|शाम)/i.test(s);
+  return /\b(?:(?:that|the|on\s+the)\s+)?same[- ](?:day|sitting|morning|afternoon|evening|night)\b|\bon[ -]?the[ -]?spot\b|\bimmediately\b|\bacross\s+the\s+counter\s+immediately\b|\bin\s+(?:the\s+)?(?:same|one)\s+sitting\b|\bthat\s+same\s+(?:day|sitting|morning|afternoon|evening)\b|\busi\s+(?:din|desk|subah|shaam|dopahar)\b|उसी\s+(?:दिन|बैठक|समय|पूर्वाह्न|अपराह्न|शाम)/i.test(s);
 }
 const DOC_OBJ = String.raw`(?:them|it|these|those|(?:the\s+)?(?:(?:paper|original|iti|academic|board)\s+)?(?:set|folder|bundle|papers?|sheets?|diploma|degree|originals?|testimonials?|certificates?|documents?|mark\s*-?sheets?|board\s+sheets?|credentials?|certs?))`;
 function hasGenericDocReturn(s: string) {
@@ -405,8 +412,32 @@ function hasGenericDocReturn(s: string) {
     || /\b(?:get(?:s|ting)?|got|hand(?:s|ed|ing)?|give[ns]?|given)\s+[\s\S]{0,24}\bback\b/i.test(s)
     || /\bwapas\s+le\s+jaa\w*|\busi\s+(?:desk|counter|kiosk|booth|window|din)\s+se\s+wapas|\baapke\s+paas\s+wapas|\bwapas\s+mil\b|उसी\s+(?:दिन|बैठक|समय)[\s\S]{0,48}(?:लौटा|वापस\s*ले)|वापस\s*ले\s*जाए|लौटा(?:\s*दिए)?/i.test(s);
 }
+function withoutSafeProcessCues(s: string) {
+  // Strip one-time "once" before venue stripping, which would otherwise leave a bare "once".
+  const oneTime = s
+    .replace(/\b(?:viewed|shown|show(?:s|n|ing)?|looked(?:\s+over)?|exhibited|compared|produced|produce)\b[\s\S]{0,40}\bonce\b(?!\s+(?:staff|they|we|he|she|you|the\s+(?:originals?|clerk|officer|folder|set|papers?|documents?)))/gi, ' ')
+    .replace(/\bonce\s+(?:at|against|for|with|in)\b/gi, ' ');
+  return withoutVerifyVenue(oneTime)
+    .replace(/\b(?:once|when|after)\s+(?:the\s+)?(?:green\s+)?(?:lamp|light)\s+(?:turns|flashes|is)\s+green\b/gi, ' ')
+    .replace(/\bwhen the (?:light|lamp) turns green\b/gi, ' ')
+    .replace(/\bafter the (?:light|lamp) turns green\b/gi, ' ')
+    .replace(/\b(?:once|when)\s+the\s+(?:green\s+)?(?:lamp|light)\s+flashes\b/gi, ' ')
+    .replace(/\bafter the (?:glance|snapshot|visual\s+check|comparison|tick)\b/gi, ' ')
+    .replace(/\bafter\s+a\s+tick[- ]?mark\b/gi, ' ')
+    .replace(/\bafter\s+the\s+light\s+turns\s+green\b/gi, ' ')
+    .replace(/\bwhen\s+the\s+(?:comparison|slot|check|verification|glance|session|photograph|photo|chime|assistant|clerk|officer|invigilator)\b[\s\S]{0,28}/gi, ' ')
+    .replace(/\buntil\s+the\s+(?:visual\s+check|comparison|verification|check|glance|session|photograph)\b[\s\S]{0,24}/gi, ' ')
+    .replace(/\b(?:tick|comparison|verification|jaanch|जाँच|जांच)\s+ke\s+baad\b/gi, ' ')
+    .replace(/\bbefore you leave\b/gi, ' ')
+    .replace(/\bwhen you leave the (?:hall|room|campus|venue|counter)\b/gi, ' ')
+    .replace(/\bonce\s*$/gi, ' ');
+}
+/** A return/verify sentence with a leftover subordinate condition is scored on its own and is not lifted. */
+function hasSubordinateCondition(s: string) {
+  return /\b(?:once|after|only\s+after|when|until|till|jab)\b|\bke\s+baad\b|के\s*बाद|\bजब\b/i.test(withoutSafeProcessCues(s));
+}
 function hasSameSittingReturn(s: string) {
-  if (isAfterDurationBound(s) || isUntilReturnHold(s) || isHostileTimeBound(s)) return false;
+  if (isAfterDurationBound(s) || isUntilReturnHold(s) || isHostileTimeBound(s) || hasSubordinateCondition(s)) return false;
   if (hasGenericDocReturn(s) || hasSameSittingTime(s)) return true;
   return /\b(?:verified and returned|shown\s+at\s+[\s\S]{0,40}\b(?:counter|desk|window|gate|booth|table|kiosk)|collect(?:s|ed|ing)?(?:\s+(?:them|it|the set))?(?:\s+again)?(?:\s+back)?\s+(?:from\s+the\s+tray|(?:the\s+)?same[- ](?:day|sitting|morning|afternoon|evening)|on[ -]?the[ -]?spot|at\s+the\s+(?:counter|desk|window|tray)|when the light turns green)|returned(?:\s+in)?\s+the\s+same[- ](?:day|sitting|morning|afternoon|evening)|(?:the\s+)?same[- ](?:day|sitting|afternoon|evening|morning)|on[ -]?the[ -]?spot|go(?:es)?\s+home(?:\s+with)?|walk(?:s)?\s+out(?:\s+with)?|pack(?:s|ed|ing)?\s+(?:it|them|the set)\s+away|hand(?:s|ed|ing)?(?:\s+(?:the\s+)?(?:papers?|certificates?|documents?|originals?|set|them|it))?\s+back|take them (?:home|back)|takes?\s+(?:the\s+)?(?:paper\s+)?(?:set|papers?|diploma|degree|originals?|testimonials?)\s+(?:home|away)|you (?:put|carry) (?:them|it) back|put(?:s|ting)?\s+(?:them|it|the set)\s+back|collect(?:s|ed|ing)?(?:\s+(?:them|it|the set))?\s+from\s+the\s+tray|when the light turns green|carried away by the (?:candidate|joiner|you)|the candidate carries (?:it|them|the set) away|come back at that (?:window|desk|counter)|carr(?:y|ies)\s+(?:them|it|the set)\s+(?:back|home|away)|packed away by you|pick(?:s|ed|ing)?\s+(?:the set|them|it)\s+up|lift(?:s|ed|ing)?\s+(?:the set|them|it)\s+off|go(?:es)?\s+back(?:\s+the\s+same\s+(?:day|afternoon|morning|sitting))?|return(?:s|ed|ing)?(?:\s+(?:every|all|the|each|those|these|your))?\s+(?:sheets?|papers?|set|originals?|certificates?|documents?))\b|leave[s]?\s+with\s+the\s+set|in\s+one\s+sitting|packed(?:\s+away)?\s+by\s+(?:the\s+)?(?:candidate|joiner|trainee|you)|papers\s+packed\s+by\s+you|collected\s+again\s+by\s+the\s+(?:candidate|joiner|trainee|allotee|you)|collected\s+again\s+when\s+the\s+clerk\s+nods|take them \(?home\)?|go(?:es)?\s+home\s+with\s+you|उसी\s+(?:दिन|बैठक|समय|पूर्वाह्न)|वापस\s+(?:ले|मिल)|लौटा दिए|wapas\s+(?:usi\s+desk\s+se\s+)?mil|aapke pass wapas|set aapke pass wapas|pack(?:s|ed)?\s+them,\s+go/i.test(s);
 }
@@ -433,14 +464,17 @@ function isClearDenial(s: string) {
     || /\bwill\s+not\s+require\s+(?:any\s+)?originals?\s+to\s+be\s+left\b/i.test(s)
     || /\bdo(?:\s+not|n't)\s+leave\s+originals?\b/i.test(s)
     || /\bwill\s+not\s+ask\s+for\s+that\s+paper\b/i.test(s)
-    || /\b(?:that\s+paper|originals?|that\s+set)\s+will\s+not\s+be\s+asked\s+for(?:\s+as\s+a\s+deposit)?\b/i.test(s)
+    || /\b(?:that\s+paper|originals?|that\s+set|it)\s+will\s+not\s+be\s+(?:sought|asked(?:\s+for)?|required)\s+(?:as\s+a\s+deposit)?\b/i.test(s)
+    || /\bnot\s+be\s+(?:sought|asked(?:\s+for)?|required)\s+as\s+a\s+deposit\b/i.test(s)
     || /\bnot\s+asked\s+for\s+as\s+a\s+deposit\b/i.test(s)
+    || /\bno\s+originals?(?:\s+\w+){0,3}\s+(?:is|are)\s+required\s+to\s+be\s+left\b/i.test(s)
+    || /\bno\s+original\s+is\s+required\s+to\s+be\s+left\b/i.test(s)
     || /\bdoes\s+not\s+ask\s+for\s+a\s+fresh\s+deposit\b/i.test(s)
-    || /\bdo\s+not\s+courier\s+(?:any\s+)?originals?\b/i.test(s)
+    || /\bdo(?:\s+not|n't)\s+(?:post|courier|send|mail)\s+(?:any\s+)?originals?\b/i.test(s)
     || /\bnot\s+to\s+(?:post|courier|send|mail)\s+(?:any\s+)?originals?\b/i.test(s)
     || /\bnot\s+about\s+(?:papers?|documents?|certificates?|originals?)\b/i.test(s)
     || /\boriginals?\s+are\s+not\s+taken\s+in\b/i.test(s)
-    || /\basli\s+papers?\s+chhodne\s+ki\s+zaroorat\s+nahi|chhodne\s+ki\s+zaroorat\s+nahi|koi\s+original\s+yahan\s+nahi\s+rukega/i.test(s)
+    || /\basli\s+papers?\s+yahan\s+chhodne\s+ki\s+(?:koi\s+)?zaroorat\s+nahi|\bchhodne\s+ki\s+(?:koi\s+)?zaroorat\s+nahi|(?:koi\s+)?(?:asli\s+)?(?:kaagaz|papers?|originals?|kaagzaat)\s+yahan\s+nahi\s+rukega/i.test(s)
     || /\bis\s+not\s+an?\s+educational\s+(?:certificate|document|paper|record)\b/i.test(s)
     || /\bnothing\s+from\s+(?:that|the|this)\s+set\s+is\s+booked\b/i.test(s);
 }
@@ -486,8 +520,11 @@ function isOfficeCopiesOnly(s: string) {
     || /\bOffice sirf photocopy rakhega\b/i.test(s)
     || /sirf photocopy rakhega/i.test(s)
     || /\byahan\s+sirf\s+photocopy\s+file\s+hogi\b/i.test(s)
+    || /\bphotocopy\s+hi\s+file\s+hogi\b/i.test(s)
     || /\bsirf\s+(?:attested\s+)?(?:photocopy|xerox|copy|scans?)\b/i.test(s)
-    || /\bkewal\s+copy\s+ke\s+roop\s+mein\b/i.test(s);
+    || /\bkewal\s+copy\s+ke\s+roop\s+mein\b/i.test(s)
+    || /\b(?:(?:photo)?cop(?:y|ies)|scans?|xerox)\b[\s\S]{0,64}\bsuffice\b/i.test(s)
+    || /\b(?:(?:photo)?cop(?:y|ies)|scans?|xerox)\b[\s\S]{0,48}\bare\s+all\s+this\s+office\s+keeps\b/i.test(s);
 }
 function custodyBlocksClean(s: string) {
   if (isClearDenial(s) || copyOnlyHold(s) || isOfficeCopiesOnly(s) || copiesKeptOriginalsReturned(s)) return false;
@@ -505,7 +542,7 @@ function isPossessionTail(s: string) {
     && !/\bput(?:s|ting)?\s+(?:them|it|the set)\s+back\b/i.test(s);
 }
 function isCandidateReturn(s: string) {
-  if (isAfterDurationBound(s) || isUntilReturnHold(s) || isHostileTimeBound(s)) return false;
+  if (isAfterDurationBound(s) || isUntilReturnHold(s) || isHostileTimeBound(s) || hasSubordinateCondition(s)) return false;
   return hasSameSittingReturn(s);
 }
 function isBringLeadIn(s: string) {
@@ -608,7 +645,7 @@ function hasLeftoverCustodyVerb(s: string) {
     .replace(/\b(?:will|shall|is|are)\s+not\s+be\s+asked\s+for(?:\s+as\s+a\s+deposit)?\b/gi, ' ')
     .replace(/\bdo(?:es)?\s+not\s+courier\s+(?:any\s+)?originals?\b/gi, ' ')
     .replace(/\bnot\s+to\s+(?:post|courier|send|mail)\s+(?:any\s+)?originals?\b/gi, ' ');
-  return /\blocked\s+away\b|\block(?:s|ing)?\s+away\b|\bfil(?:e|es|ed|ing)\s+(?:the\s+|your\s+)?originals?\b|\brakh\s+lenge\b|\bin\s+custody\b|अभिरक्षा|जमा\s*रहें(?:गे|गी|गा)|जमा\s*रहेग[ाी]/i.test(rest);
+  return /\block(?:ed|s|ing)?\s+(?:(?:the|those|these|your|their)\s+)?(?:originals?|them|it|these|those|set|folder|papers?)?\s*away\b|\bpledge\s+folio\b|\benter(?:s|ed|ing)?[\s\S]{0,40}\bin(?:to)?\s+the\s+(?:pledge\s+)?(?:register|folio|ledger|stock)\b|\bfil(?:e|es|ed|ing)\s+(?:the\s+|your\s+)?originals?\b|\brakh\s+lenge\b|\bin\s+custody\b|अभिरक्षा|जमा\s*रहें(?:गे|गी|गा)|जमा\s*रहेग[ाी]/i.test(rest);
 }
 function hasOwnHoldOrCustodyCue(s: string) {
   const keepHandy = /\bkeep(?:s|ing|t)?\b[\s\S]{0,50}\b(?:handy|ready|available)\b/i.test(s) && !/\b(?:deposit|retain|store|lodge|locked\s+away)\b/i.test(s);
@@ -619,7 +656,14 @@ function hasOwnHoldOrCustodyCue(s: string) {
     || isHostileTimeBound(s) || isUntilReturnHold(s) || isAfterDurationBound(s);
 }
 function isLiftableCleanSentence(s: string) {
+  if (hasSubordinateCondition(s) && !isCopyOrDenial(s) && !staysWithCandidate(s)) return false;
   return hasVerifyCue(s) || isCandidateReturn(s) || isSameSittingVerify(s) || isCopyOrDenial(s) || isBringLeadIn(s) || isCameraHold(s) || staysWithCandidate(s);
+}
+function isTitleOrHeading(s: string) {
+  if (hasHold(s) || hasLocTransfer(s) || hasEmployerTransfer(s) || isLeaveHold(s) || hasLeftoverCustodyVerb(s) || isHostileTimeBound(s) || isUntilReturnHold(s)) return false;
+  if (hasVerifyCue(s) || isCandidateReturn(s) || isCopyOrDenial(s) || isSameSittingVerify(s)) return false;
+  return /\b(?:mail|e-?mail|thread|booklet|circular|annex|faq|note|chat|joining\s+instructions?|appointment|memorandum|covering\s+letter|footnote|page\s+\d+|reporting\s+note)\b/i.test(s)
+    && s.replace(/\s+/g, ' ').trim().length < 180;
 }
 /** Three-tier documents rule. A subject/anaphor sentence is amber unless it is on an unblocked clean path (same-sitting verification, including a split path in the next 1–2 sentences, a clear denial, or copy-only). Custody and time words promote to red only. Clean-path cues only lift a sentence that is itself a verify, return, denial or copy sentence and that scored as neutral (no hold, custody, transfer or time cue of its own). */
 export function docsHeldRisk(text: string): DocsTier {
@@ -634,6 +678,7 @@ export function docsHeldRisk(text: string): DocsTier {
     const s = sentences[i];
     const subj = hasOrig(s) || isAnaphorWithCue(s) || (prevSubj && carriesSubject(s));
     if (hasOrig(s) || isAnaphorWithCue(s)) prevSubj = true;
+    if (isTitleOrHeading(s)) { if (hasOrig(s) || isAnaphorWithCue(s)) sawCleanDoc = true; continue; }
     if (isKeepQuestion(s)) { if (hasOrig(s) || isAnaphorWithCue(s)) sawCleanDoc = true; continue; }
     if (isUnambiguousHold(s, subj)) return 'red';
     if (isConditionalHold(s) && (subj || hasHold(s) || hasLocTransfer(s))) { bump('amber'); continue; }
