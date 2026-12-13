@@ -24,3 +24,8 @@ test('PR #39 parsers still read their fixtures', () => {
   const site = S3_SITES.find((s) => s.host.startsWith('patna'))!; const dc = fromS3waas(readFileSync('tests/fixtures/gov/dcourts-patna.html', 'utf8'), site, '2020-01-01');
   assert.ok(Array.isArray(dc));
 });
+import { extraQuery } from '../server/govApi/postings.ts';
+test('postings: dynamic-route action param allowed, other query params refused', () => {
+  assert.equal(extraQuery('/api/gov/postings'), false); assert.equal(extraQuery('/api/gov/postings?action=postings'), false);
+  assert.equal(extraQuery('/api/gov/postings?bust=1'), true);
+});
