@@ -1,11 +1,10 @@
 // 12-hourly government job ingest (t488u). Run by .github/workflows/gov-ingest.yml; writes data/gov-postings.json to the gov-data branch.
 // Polite by design: robots.txt respected, one request per source page, an honest User-Agent, a pause between hosts, 5 s link checks.
 // Job facts only (title, organisation, last date, official link). Nothing personal is read or kept. Akash Sync Agent.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { SOURCES, type IngestSource } from './sources.ts';
-import { cleanTitle, cleanUrl, decodeEntities, isJobNotice, NOT_A_JOB } from '../../src/lib/gov/entities.ts';
-import { inDomain } from '../../src/lib/gov/domain.ts';
-import { checkHealth, type Health } from './health.ts';
+import { SOURCES, type IngestSource } from './sources.js';
+import { cleanTitle, cleanUrl, decodeEntities, isJobNotice, NOT_A_JOB } from '../../src/lib/gov/entities.js';
+import { inDomain } from '../../src/lib/gov/domain.js';
+import { checkHealth, type Health } from './health.js';
 
 export const UA = 'JAOS-gov-ingest/1.0 (+https://akash-sharma-job-acquisition-os.vercel.app/about; job facts only)';
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -101,8 +100,4 @@ export async function run(today = new Date().toISOString().slice(0, 10)) {
   const shown = postings.map((p) => p.officialUrl || p.noticeUrl); const verifiedOfficial = postings.filter((p) => p.official && p.health?.state === 'live').length;
   return { at: new Date().toISOString(), today, sources: report, postings, quarantined,
     stats: { total: postings.length, verifiedOfficial, verifiedOfficialPct: postings.length ? Math.round((verifiedOfficial / postings.length) * 1000) / 10 : 0, encodedAmp: shown.filter((u) => /&amp;|&#38;/i.test(u)).length, dead: quarantined.length } };
-}
-if (process.argv[1] && /ingest\.ts$/.test(process.argv[1])) {
-  const out = await run(); mkdirSync('data', { recursive: true }); writeFileSync('data/gov-postings.json', JSON.stringify(out));
-  console.log(JSON.stringify({ stats: out.stats, sources: out.sources.map((s) => s.id + ':' + s.status + ':' + s.found + (s.reason ? ' (' + s.reason + ')' : '')) }, null, 1));
 }

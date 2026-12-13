@@ -6,6 +6,18 @@
     }
   },
   "functions": {
+    "api/gov/postings.ts": {
+      "maxDuration": 60,
+      "regions": [
+        "bom1"
+      ]
+    },
+    "api/gov/ingest.ts": {
+      "maxDuration": 60,
+      "regions": [
+        "bom1"
+      ]
+    },
     "api/**/*.ts": {
       "maxDuration": 60
     }
@@ -117,6 +129,12 @@
     {
       "source": "/admin",
       "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/gov/ingest",
+      "schedule": "30 0 * * *"
     }
   ]
 }

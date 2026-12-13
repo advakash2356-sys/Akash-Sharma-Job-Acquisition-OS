@@ -1,27 +1,16 @@
-# TO ENABLE: copy this file to .github/workflows/gov-ingest.yml (the bot token cannot write workflow files; needs the GitHub "workflow" scope).
-# Every 12 hours: read official government recruitment pages (robots.txt respected, honest User-Agent, one request per page),
-# drop non-job notices, decode entities, check every link (HEAD then GET, 5 s) and publish data/gov-postings.json to the gov-data branch.
-# Vercel Hobby cron runs only daily, so this runs on GitHub Actions (free for public repos). t488u, Akash Sync Agent.
+# TO ENABLE: copy this file to .github/workflows/gov-ingest.yml (the bot token cannot write workflow files; needs the GitHub "workflow" scope),
+# and add repository secret CRON_SECRET with the same value as the Vercel env var. Secondary trigger only: the ingest itself runs in the
+# Vercel function api/gov/ingest (Mumbai, bom1) so official sites see an Indian IP. The daily Vercel cron is the primary trigger. Akash Sync Agent.
 name: gov-ingest
 on:
-  schedule: [{ cron: "23 */12 * * *" }]
+  schedule: [{ cron: "23 12 * * *" }]
   workflow_dispatch: {}
-permissions: { contents: write }
-concurrency: { group: gov-ingest, cancel-in-progress: false }
+permissions: { contents: read }
 jobs:
-  ingest:
+  ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci
-      - run: npx tsx scripts/gov-ingest/ingest.ts
-      - name: Publish to gov-data branch
-        run: |
-          cp data/gov-postings.json /tmp/gov.json
-          git config user.name "jaos-gov-ingest"; git config user.email "actions@users.noreply.github.com"
-          git checkout --orphan gov-data-new && git rm -rfq . && mkdir -p data && cp /tmp/gov.json data/gov-postings.json
-          git add data/gov-postings.json && git commit -qm "gov snapshot $(date -u +%FT%TZ)"
-          git push -f origin gov-data-new:gov-data
+      - name: Call the bom1 ingest endpoint
+        env: { CRON_SECRET: "${{ secrets.CRON_SECRET }}" }
+        run: curl -fsS -m 90 -H "Authorization: Bearer $CRON_SECRET" https://akash-sharma-job-acquisition-os.vercel.app/api/gov/ingest -o /dev/null
