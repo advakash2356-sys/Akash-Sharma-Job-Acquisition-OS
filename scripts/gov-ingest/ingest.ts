@@ -45,7 +45,7 @@ const tag = (it: string, t: string) => { const m = it.match(new RegExp('<' + t +
 export function parseRss(xml: string, src: IngestSource, today: string): Item[] {
   return (xml.match(/<item>[\s\S]*?<\/item>/g) || []).flatMap((it) => {
     const title = cleanTitle(tag(it, 'title')), url = cleanUrl(tag(it, 'link')), d = text(tag(it, 'description'));
-    if (!title || !url || !isJobNotice(title + ' recruitment') || NOT_A_JOB.test(title)) return [];
+    if (!title || !url || !isJobNotice(title + ' ' + d.slice(0, 300)) || NOT_A_JOB.test(title)) return [];
     const future = datesIn(d).filter((x) => x >= today).sort(); if (!future.length) return [];
     const off = officialLinks(decodeEntities(tag(it, 'description')))[0];
     return [{ id: src.id + ':' + url, title, org: title.replace(/\s+(Recruitment|Vacancy|Bharti).*$/i, '').trim(), state: '', lastDate: future[future.length - 1], postedAt: '', noticeUrl: url, officialUrl: off, official: false, source: src.name, sourceId: src.id }];

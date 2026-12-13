@@ -15,7 +15,7 @@ export function decodeEntities(s: string): string {
 export const cleanTitle = (s: string) => decodeEntities(s).replace(/\s+/g, ' ').trim();
 export const cleanUrl = (s: string) => decodeEntities(s).trim().replace(/\s/g, '%20');
 /** Not a job advert: results, admit cards, answer keys, revised/rescheduled exam dates, syllabus, cut-offs (t488u noise filter). */
-export const NOT_A_JOB = /\b(result|admit[- ]?card|e-?admit|hall[- ]?ticket|call[- ]?letter|answer[- ]?keys?|revised (exam|examination|schedule|date)|(exam|examination) (date|schedule|calendar|city)|re-?scheduled?|postpone|time ?table|score ?card|marks|syllabus|cut[- ]?off|counsel+ing|admission|merit list|selection list|select list|shortlist|waiting list|interview (schedule|list)|document verification|tender|auction|quotation|e-?procurement)s?\b/i;
+export const NOT_A_JOB = /\b(result|admit[- ]?card|e-?admit|hall[- ]?ticket|call[- ]?letter|answer[- ]?keys?|revised (exam|examination|schedule|date)|(exam|examination) (date|schedule|calendar|city)|re-?scheduled?|postpone|time ?table|score ?card|marks|syllabus|cut[- ]?off|counsel+ing|admission|merit list|stray round|management quota|selection list|select list|shortlist|waiting list|interview (schedule|list)|document verification|tender|auction|quotation|e-?procurement)s?\b/i;
 /** Reads as an open call for applications. */
 export const IS_JOB = /\b(recruit\w*|vacanc\w*|advertisement|advt\.?|employment notice|engagement|walk[- ]?in|applications? (are )?invited|inviting applications|posts? of|empanel\w*|appointment of|hiring|career opportunit\w*|deputation|young professional|consultant|apprentice\w*|jrf|project (associate|assistant|scientist))\b/i;
 export const isJobNotice = (title: string) => IS_JOB.test(title) && !NOT_A_JOB.test(title);

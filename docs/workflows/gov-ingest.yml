@@ -1,3 +1,4 @@
+# TO ENABLE: copy this file to .github/workflows/gov-ingest.yml (the bot token cannot write workflow files; needs the GitHub "workflow" scope).
 # Every 12 hours: read official government recruitment pages (robots.txt respected, honest User-Agent, one request per page),
 # drop non-job notices, decode entities, check every link (HEAD then GET, 5 s) and publish data/gov-postings.json to the gov-data branch.
 # Vercel Hobby cron runs only daily, so this runs on GitHub Actions (free for public repos). t488u, Akash Sync Agent.
