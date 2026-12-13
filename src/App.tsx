@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { KanbanSquare, GraduationCap, LayoutDashboard, Briefcase, CalendarDays, FileText, Wand2, Send, Settings as Cog, LineChart, BarChart3, ShieldCheck, ShieldAlert, FileSearch, Globe, Menu, Sun, Moon, X, MessageSquare, Info, Fingerprint, Landmark, Search } from 'lucide-react';
+import { KanbanSquare, GraduationCap, LayoutDashboard, Briefcase, CalendarDays, FileText, Wand2, Send, Settings as Cog, LineChart, BarChart3, ShieldCheck, ShieldAlert, FileSearch, Globe, Menu, Sun, Moon, X, MessageSquare, Info, Fingerprint, Landmark, Search, Lock } from 'lucide-react';
 import { emptyProfile, type Job, type Profile } from './types';
 import { Ctx, type PageId } from './lib/state';
 import { funnel, getIdToken, getSession, isClientId, loadClientId, pingVisit, watchAuth, type AuthUser } from './lib/googleAuth';
@@ -50,6 +50,7 @@ import FlowStepper from './components/FlowStepper';
 const Crash = (): React.ReactElement => { throw new Error('Test crash (dev only)'); };
 const PAGE_IDS = ['finder', 'setup', 'overview', 'jobs', 'interviews', 'resume', 'tailor', 'outreach', 'salary', 'insights', 'privacy', 'settings', 'about', 'terms', 'feedback', 'job', 'security', 'accessibility', 'prep', 'tracker', 'profilematch', 'scam-shield', 'offer-shield', 'remote-kit', 'h1b-sprint', 'gov-jobs', 'voice-practice'];
 /** '#/app/<page>' deep links. Unknown page -> 404. '#/app' alone -> null (default page). */
+const PUBLIC_TOOLS = ['scam-shield', 'offer-shield', 'gov-jobs', 'voice-practice'];
 const isPublic = (p: string) => (PUBLIC_PAGES as readonly string[]).includes(p);
 /** Keep <title>, description, canonical and og:url in step with the visible page. */
 function setMeta(key: string, path: string) {
@@ -171,6 +172,21 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
     if (gate === null) return <div className="min-h-screen bg-background" />;
     return gate ? <SignInGate openPrivacy={() => go('privacy')} openTerms={() => go('terms')} back={leave} /> : <SignInUnavailable back={leave} />;
   }
+
+  // t488u: a deep link to a public tool without sign-in/consent gets a clean tool layout, not the 24-item workspace shell.
+  if (!user && PUBLIC_TOOLS.includes(page)) return (
+    <Ctx.Provider value={{ profile, setProfile, jobs, setJobs, page, go, selectedJobId, hasResume, user }}>
+      <div className="app-bg" aria-hidden="true" />
+      <header className="glass sticky top-3 z-30 mx-3 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-full py-2 pl-5 pr-2" data-testid="public-tool-header">
+        <button onClick={leave} className="display min-h-11 text-2xl cursor-pointer">Job Acquisition OS</button>
+        <button onClick={() => go('overview')} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm cursor-pointer hover:bg-muted" data-testid="public-workspace-lock" aria-label="Full workspace: sign in and agree first"><Lock size={15} /> Full workspace: sign in and agree first</button>
+      </header>
+      <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8" data-testid="public-tool-layout">
+        <ErrorBoundary key={page}><Suspense fallback={<p className="label text-muted-foreground">Loading…</p>}><Page /></Suspense></ErrorBoundary>
+        <footer className="mt-12 border-t border-border pt-4 text-xs text-muted-foreground" data-testid="app-credit"><button onClick={() => go('about')} className="min-h-11 cursor-pointer hover:text-primary">{CREDIT}</button> · <button onClick={() => go('terms')} className="min-h-11 cursor-pointer hover:text-primary">Terms</button> · <button onClick={() => go('privacy')} className="min-h-11 cursor-pointer hover:text-primary">Privacy</button></footer>
+      </main>
+    </Ctx.Provider>
+  );
 
   return (
     <Ctx.Provider value={{ profile, setProfile, jobs, setJobs, page, go, selectedJobId, hasResume, user }}>

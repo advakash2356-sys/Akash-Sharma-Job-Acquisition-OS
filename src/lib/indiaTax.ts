@@ -17,7 +17,7 @@ export interface CtcInput { ctc: number; variablePct?: number; basicPct?: number
 export interface InHand { gross: number; employerPf: number; gratuity: number; employeePf: number; professionalTax: number; tax: number; variable: number; monthlyInHand: number; annualInHand: number; assumptions: string[] }
 /** CTC to in-hand estimate. Every assumption is returned so the page can show it. */
 export function ctcToInHand(i: CtcInput): InHand {
-  const ctc = Math.max(0, i.ctc || 0), basicPct = i.basicPct ?? 50, varPct = i.variablePct ?? 0, pt = i.professionalTax ?? 2_400;
+  const ctc = Math.max(0, i.ctc || 0), basicPct = i.basicPct ?? 50, varPct = Math.min(100, Math.max(0, Number.isFinite(i.variablePct as number) ? (i.variablePct as number) : 0)), /* t488u: clamp 0-100 so in-hand is never negative */ pt = i.professionalTax ?? 2_400;
   const basic = (ctc * basicPct) / 100;
   const pfBase = i.pfCapped === false ? basic : Math.min(basic, 15_000 * 12);
   const employerPf = Math.round(pfBase * 0.12), employeePf = employerPf;
@@ -25,7 +25,7 @@ export function ctcToInHand(i: CtcInput): InHand {
   const gross = ctc - employerPf - gratuity, variable = Math.round((ctc * varPct) / 100);
   const tax = incomeTax(gross - STD_DEDUCTION);
   const annualInHand = Math.round(gross - variable - employeePf - pt - tax);
-  return { gross, employerPf, gratuity, employeePf, professionalTax: pt, tax, variable, monthlyInHand: Math.round(annualInHand / 12), annualInHand,
+  return { gross, employerPf, gratuity, employeePf, professionalTax: pt, tax, variable, monthlyInHand: Math.max(0, Math.round(annualInHand / 12)), annualInHand: Math.max(0, annualInHand),
     assumptions: [`Tax: ${TAX_YEAR}, standard deduction ₹75,000, 4% cess.`, `Basic pay ${basicPct}% of CTC.`, i.pfCapped === false ? 'PF 12% of full basic, employer and employee.' : 'PF 12% of basic capped at ₹15,000 a month (₹1,800 each side).', i.gratuityInCtc === false ? 'Gratuity not in CTC.' : 'Gratuity 4.81% of basic counted inside CTC.', `Professional tax ₹${pt.toLocaleString('en-IN')} a year (varies by state).`, varPct ? `Variable pay ${varPct}% left out of the monthly figure; tax on it is still counted.` : 'No variable pay.'] };
 }
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');

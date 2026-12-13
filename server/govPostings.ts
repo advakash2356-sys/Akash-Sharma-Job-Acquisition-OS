@@ -10,6 +10,12 @@ import { CURATED_CHECKED, curatedPostings } from "./govCurated.js";
  */
 import { dmy } from "./govtFeed.js";
 import { inDomain } from "../src/lib/gov/domain.js";
+import { cleanTitle, cleanUrl, NOT_A_JOB as NOISE } from "../src/lib/gov/entities.js";
+/** 12-hourly official-source snapshot written by scripts/gov-ingest (GitHub Action, gov-data branch). Akash Sync Agent (t488u). */
+export const GOV_SNAPSHOT_URL = process.env.GOV_SNAPSHOT_URL || "https://raw.githubusercontent.com/advakash2356-sys/Akash-Sharma-Job-Acquisition-OS/gov-data/data/gov-postings.json";
+export function fromSnapshot(j: any, today: string): GovPosting[] {
+  return (j?.postings || []).filter((x: any) => x?.lastDate >= today && x?.health?.state !== "dead" && !NOISE.test(String(x?.title || ""))).map((x: any): GovPosting => { const url = cleanUrl(x.officialUrl || x.noticeUrl); return { id: "gi:" + x.id, title: cleanTitle(x.title), org: cleanTitle(x.org || ""), state: x.state || stateOf(x.title), location: x.state || "", lastDate: x.lastDate, pay: "", vacancies: "", eligibility: "", noticeUrl: url, official: !!x.official && inDomain(url).trusted, aggregatorUrl: x.officialUrl ? cleanUrl(x.noticeUrl) : undefined, linkHealth: x.health?.state || "unknown", postedAt: x.postedAt || "", source: x.sourceId === "sarkarimap" ? "SarkariMap RSS" : ("Official: " + x.source) as any, lesserKnown: LESSER.test(x.org + " " + x.title), verifiedAt: String(x.health?.checkedAt || j.at || "").slice(0, 10) }; });
+}
 
 const FH = "https://freehire.me/api/v1/jobs/search";
 const RSS = "https://sarkarimap.org/rss.xml";
@@ -18,8 +24,8 @@ let cache: { at: number; out: GovFeed } | null = null;
 
 export interface GovPosting {
   id: string; title: string; org: string; state: string; location: string; lastDate: string; startDate?: string;
-  pay: string; vacancies: string; eligibility: string; noticeUrl: string; official: boolean; /** "site" = link is the body's careers/listing page, not the advert itself. */ linkKind?: "notice" | "site"; applyUrl?: string;
-  postedAt: string; source: "FreeHire (Telegram notices)" | "SarkariMap RSS" | "JAOS curated (official notice)"; lesserKnown: boolean; verifiedAt: string;
+  pay: string; vacancies: string; eligibility: string; noticeUrl: string; official: boolean; /** "site" = link is the body's careers/listing page, not the advert itself. */ linkKind?: "notice" | "site"; applyUrl?: string; /** "live" | "unknown" from the 12-hour link check; dead links never reach the feed. */ linkHealth?: string; aggregatorUrl?: string;
+  postedAt: string; source: "FreeHire (Telegram notices)" | "SarkariMap RSS" | "JAOS curated (official notice)" | `Official: ${string}`; lesserKnown: boolean; verifiedAt: string;
   /** Playbook §5 fields (best effort from the notice text; empty when not stated). */
   level?: Level; employmentType?: EmpType; trust?: "GOV_TLD" | "WHITELIST_PSU" | "UNTRUSTED"; minAge?: number; maxAge?: number; eduTags?: string[];
 }
@@ -82,7 +88,7 @@ export function anyDate(s: string): string {
   m = s.match(new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+${MON}[\\s,-]+(20\\d{2})`, "i"));
   return m ? dmy(m[1], m[2], m[3]) : "";
 }
-const strip = (h: string) => h.replace(/<br\s*\/?>|<\/p>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, " ");
+const strip = (h: string) => cleanTitle(h.replace(/<br\s*\/?>|<\/p>/gi, "\u0001").replace(/<[^>]+>/g, " ")).replace(/\u0001/g, "\n").replace(/[ \t]+/g, " ");
 /** Never keep personal contact data in snippets. */
 export const noContacts = (s: string) => s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email removed]").replace(/(?:\+91[\s-]?)?\b[6-9]\d{9}\b/g, "[phone removed]");
 const field = (t: string, re: RegExp, n = 140) => { const m = t.match(re); return m ? noContacts(m[1].trim().replace(/\s+/g, " ")).slice(0, n) : ""; };
@@ -169,8 +175,10 @@ export async function govPostings(now = Date.now()): Promise<GovFeed> {
     for (const p of rss) { const e = enrich(p, p.eligibility); if (e) out.push(e); }
     sources.push(`SarkariMap public RSS (aggregator; official .gov.in/.nic.in notice resolved for ${rss.filter((p) => p.official).length} of ${rss.length})`);
   } catch (e: any) { warnings.push(`SarkariMap RSS: ${e.message}`); }
+  try { const r = await get(GOV_SNAPSHOT_URL, "application/json"); const j: any = await r.json(); const snap = fromSnapshot(j, today); for (const p of snap) { const e = enrich(p, p.title); if (e) out.push(e); } sources.push(`Official sources, 12-hour ingest (${(j.sources || []).filter((s: any) => s.status === "ingested" && s.found > 0).map((s: any) => s.name).join(", ")}; checked ${String(j.at || "").slice(0, 16)} UTC)`); } catch (e: any) { warnings.push(`Official-source snapshot: ${e.message}`); }
   { const cur = curatedPostings(today); for (const p of cur) { const e = enrich(p, p.eligibility); if (e) out.push(e); } if (cur.length) sources.push(`JAOS curated lesser-known official notices (checked ${CURATED_CHECKED})`); }
-  const seen = new Set<string>(); const postings = out.filter((p) => { const k = `${p.title}|${p.org}|${p.lastDate}`.toLowerCase(); if (seen.has(k) || seen.has(p.id)) return false; seen.add(k); seen.add(p.id); return true; })
+  for (const p of out) { p.title = cleanTitle(p.title); p.noticeUrl = cleanUrl(p.noticeUrl); if (p.applyUrl) p.applyUrl = cleanUrl(p.applyUrl); }
+  const seen = new Set<string>(); const postings = out.filter((p) => !NOISE.test(p.title)).filter((p) => { const k = `${p.title}|${p.org}|${p.lastDate}`.toLowerCase(); if (seen.has(k) || seen.has(p.id)) return false; seen.add(k); seen.add(p.id); return true; })
     .sort((a, b) => a.lastDate.localeCompare(b.lastDate) || Number(b.official) - Number(a.official)).slice(0, 300);
   const res = { postings, checkedAt: new Date(now).toISOString(), warnings, sources };
   if (postings.length || !cache) cache = { at: now, out: res };

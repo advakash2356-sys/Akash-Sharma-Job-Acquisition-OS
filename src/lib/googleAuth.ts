@@ -1,3 +1,4 @@
+import { getStatus } from './status';
 // Optional "Sign in with Google" via Google Identity Services. The ID token is verified by this app's
 // serverless function (/api/auth/google). The verified profile is kept in this browser only; there are
 // no server-side sessions. This separates local data per account; it is not cloud storage or access control.
@@ -6,7 +7,7 @@
 const BUILD_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || '';
 let cfgP: Promise<string> | null = null;
 export function loadClientId(): Promise<string> {
-  if (!cfgP) cfgP = fetch('/api/status').then((r) => r.json()).then((d) => String(d?.googleClientId || BUILD_ID)).catch(() => BUILD_ID);
+  if (!cfgP) cfgP = getStatus().then((d) => String(d?.googleClientId || BUILD_ID)).catch(() => BUILD_ID);
   return cfgP;
 }
 let CLIENT_ID = BUILD_ID;

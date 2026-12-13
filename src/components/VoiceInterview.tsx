@@ -3,7 +3,7 @@ import { Mic, Square, Phone, Volume2 } from 'lucide-react';
 import { Badge, Button, Card, Input, Label, Select, Textarea } from './ui';
 import { Steps } from './Steps';
 import { usePersisted } from '../lib/persist';
-import { QUESTIONS, ROUNDS, analyze, keysFrom, highlight, type Analysis, type Round } from '../lib/voiceInterview';
+import { QUESTIONS, ROUNDS, analyze, keysFrom, highlight, type Analysis, type Round , fillRole } from '../lib/voiceInterview';
 import { CREDIT } from '../lib/brand';
 
 interface Turn { q: string; answer: string; secs: number | null; a: Analysis }
@@ -17,10 +17,10 @@ export function VoiceInterview({ onTurn }: { onTurn?: (a: Analysis, q: string) =
   const [idx, setIdx] = useState(-1); const [follow, setFollow] = useState(false);
   const [text, setText] = useState(''); const [rec, setRec] = useState(false); const [secs, setSecs] = useState(0);
   const r = useRef<any>(null); const t0 = useRef(0); const timer = useRef<any>(null);
-  const qs = QUESTIONS[cfg.round]; const role = cfg.role.trim() || 'this';
-  const cur = idx >= 0 && idx < qs.length ? qs[idx] : null; const qText = cur ? (follow ? cur.follow : cur.q.replace('{role}', role)) : '';
+  const qs = QUESTIONS[cfg.round]; const role = cfg.role;
+  const cur = idx >= 0 && idx < qs.length ? qs[idx] : null; const qText = cur ? (follow ? cur.follow : fillRole(cur.q, role)) : '';
   useEffect(() => () => { clearInterval(timer.current); r.current?.stop?.(); if ('speechSynthesis' in window) speechSynthesis.cancel(); }, []);
-  const ask = (i: number, f: boolean) => { setIdx(i); setFollow(f); setText(''); setSecs(0); const q = qs[i]; if (q) speak(f ? q.follow : q.q.replace('{role}', role)); };
+  const ask = (i: number, f: boolean) => { setIdx(i); setFollow(f); setText(''); setSecs(0); const q = qs[i]; if (q) speak(f ? q.follow : fillRole(q.q, role)); };
   const start = () => { setTurns([]); ask(0, false); };
   const listen = () => {
     if (!SR) return; const s = new SR(); s.lang = 'en-IN'; s.continuous = true; s.interimResults = true; let final = '';

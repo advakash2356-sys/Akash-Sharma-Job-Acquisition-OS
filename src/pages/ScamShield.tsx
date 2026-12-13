@@ -58,8 +58,9 @@ export default function ScamShield() {
           <div><Label htmlFor="sc" hint="optional">Company they claim</Label><Input id="sc" value={company} onChange={(e) => setCompany(e.target.value)} /></div>
           <div><Label htmlFor="sp" hint="optional">Their phone</Label><Input id="sp" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
         </div>
-        <div className="flex flex-wrap gap-2"><Button disabled={msg.trim().length < 10} onClick={() => setR(scanMessage({ message: msg, email, company, phone }))}><ShieldAlert size={16} /> Check for warning signs</Button>
+        <div className="flex flex-wrap gap-2"><Button aria-describedby={msg.trim().length < 20 ? 'scam-hint' : undefined} disabled={msg.trim().length < 20} onClick={() => setR(scanMessage({ message: msg, email, company, phone }))}><ShieldAlert size={16} /> Check for warning signs</Button>
           <Button variant="ghost" onClick={() => { setMsg(SAMPLE); setEmail(''); setCompany(''); setPhone('+91 98xxx xxxxx'); setR(null); }}>Try a sample (made up)</Button></div>
+        {msg.trim().length < 20 && <p id="scam-hint" className="text-sm text-muted-foreground" data-testid="scam-hint">Paste at least 20 characters of the recruiter message to scan.</p>}
       </Card>
       {r && <Card className="mb-5 grid gap-3" data-testid="scam-result">
         <div className="flex flex-wrap items-center gap-3"><span className="h-4 w-4 rounded-full" style={{ background: COLORS[r.verdict] }} /><Badge tone={r.verdict === 'red' ? 'danger' : r.verdict === 'amber' ? 'gold' : 'primary'}><span data-testid="scam-verdict">{r.verdict === 'red' ? 'Red' : r.verdict === 'amber' ? 'Amber' : 'Green'}</span></Badge><p className="font-medium">{r.headline}</p></div>

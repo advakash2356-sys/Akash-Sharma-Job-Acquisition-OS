@@ -81,13 +81,13 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       <nav className={`glass flex w-full max-w-2xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(0,0,0,0.5)]' : ''}`} aria-label="Primary">
         <span className="display text-xl">Job Acquisition OS</span>
         <div className="hidden items-center gap-6 text-sm sm:flex">
-          <a href="#path" className="hover:text-primary">The path</a>
-          <a href="#tools" className="hover:text-primary">Toolkit</a>
-          <a href="#private" className="hover:text-primary">Privacy</a>
+          <a href="#path" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">The path</a>
+          <a href="#tools" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">Toolkit</a>
+          <a href="#private" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">Privacy</a>
         </div>
         <div className="flex items-center gap-1">
           <button onClick={toggleTheme} aria-label="Toggle theme" className="grid h-11 w-11 place-items-center rounded-full hover:bg-muted cursor-pointer">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
-          <button onClick={enter} className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Start your path</button>
+          <button onClick={enter} className="min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Start your path</button>
         </div>
       </nav>
     </header>
@@ -100,13 +100,13 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       {/* HERO */}
       <section className="hero relative h-[100svh] min-h-[640px] overflow-hidden bg-[#0d0b0a] text-[#f4ede2] grain">
         <div className="hero-media absolute inset-0 will-change-transform">
-          <img src="/hero-poster.webp" srcSet="/hero-poster-768.webp 768w, /hero-poster.webp 1280w" sizes="100vw" fetchPriority="high" decoding="async" width={1280} height={720} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src="/hero-poster.webp" srcSet="/hero-poster-768.webp 768w, /hero-poster.webp 1280w" sizes="100vw" fetchPriority="high" decoding="async" width={1280} height={720} alt="Silhouette of a job seeker walking toward a sunrise over dark hills" className="absolute inset-0 h-full w-full object-cover" />
           {wide && <video className="absolute inset-0 hidden h-full w-full object-cover motion-safe:block" src="/hero-loop.mp4" poster="/hero-poster.webp" autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />}
         </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/30 to-[#0d0b0a]/50" />
-        <div className="hero-copy relative z-10 flex h-full flex-col justify-end px-5 pb-14 sm:px-10 sm:pb-20">
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/70 to-[#0d0b0a]/60" />
+        <div className="hero-copy relative z-30 flex h-full flex-col justify-end px-5 pb-14 pt-[88px] sm:px-10 sm:pb-20">
           <p className="hero-fade label mb-5 text-[#ffb089]">Job Acquisition OS · free, by Akash Sync Agent</p>
-          <h1 className="display max-w-[16ch] text-[clamp(3.6rem,11.5vw,11rem)] leading-[0.9]">
+          <h1 className="display max-w-[16ch] text-[clamp(2.75rem,min(11.5vw,9svh),11rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.6)] leading-[0.9]">
             <span className="block overflow-hidden"><span className="hero-line block">Your next</span></span>
             <span className="block overflow-hidden"><span className="hero-line block italic text-[#ff6a2b]">offer</span></span>
             <span className="block overflow-hidden"><span className="hero-line block">starts here.</span></span>
@@ -133,7 +133,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
 
       {/* PINNED PATH */}
       <section id="path" className="path-scene relative h-screen overflow-hidden bg-[#0d0b0a] text-[#f4ede2] grain">
-        <img src="/ridges-path.jpg" alt="" className="path-bg absolute inset-0 h-full w-full object-cover" />
+        <img src="/ridges-path.jpg" alt="A winding path across mountain ridges, showing the steps from search to offer" className="path-bg absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b0a]/95 via-[#0d0b0a]/70 to-[#0d0b0a]/45" />
         <div className="relative z-10 mx-auto flex h-full max-w-6xl items-center px-5 sm:px-10">
           <div className="grid w-full gap-8 md:grid-cols-[1fr_1.2fr]">
@@ -165,7 +165,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         <h2 className="display reveal mb-10 max-w-3xl text-[clamp(2.4rem,6vw,5rem)] leading-[0.95]">Everything between "applied" and "accepted".</h2>
         <div className="grid auto-rows-[220px] gap-4 md:grid-cols-6">
           <div className="reveal glass relative overflow-hidden rounded-3xl p-6 md:col-span-3 md:row-span-2">
-            <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" />
+            <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="A desk with a signed job offer letter and a pen" className="absolute inset-0 h-full w-full object-cover opacity-90" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
             <div className="relative flex h-full flex-col justify-end text-[#f4ede2]">
               <FileText className="mb-3 text-[#ff6a2b]" />
@@ -184,7 +184,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
 
       {/* PRIVATE + CTA */}
       <section id="private" className="relative overflow-hidden bg-[#0d0b0a] px-5 py-28 text-[#f4ede2] sm:px-10 grain">
-        <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+        <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="" role="presentation" className="absolute inset-0 h-full w-full object-cover opacity-25" />
         <div className="relative mx-auto max-w-5xl text-center">
           <Lock className="reveal mx-auto mb-5 text-[#ff6a2b]" />
           <h2 className="display reveal text-[clamp(2.6rem,8vw,7rem)] leading-[0.92]">Your resume lives in <span className="italic text-[#ff6a2b]">your browser.</span></h2>

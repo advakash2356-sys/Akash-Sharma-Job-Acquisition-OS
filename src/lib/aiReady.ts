@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { getStatus } from './status';
 import { KEY_EVENT, getUserApiKey } from './userApiKey';
 
 let serverKey: boolean | null = null;
 let freeAi = false;
 let pending: Promise<void> | null = null;
 function fetchStatus() {
-  if (!pending) pending = fetch('/api/status').then((r) => r.json()).then((d) => { serverKey = !!d.serverKey; freeAi = !!d.freeAi; }).catch(() => { serverKey = false; });
+  if (!pending) pending = getStatus().then((d) => { serverKey = !!d.serverKey; freeAi = !!d.freeAi; }).catch(() => { serverKey = false; });
   return pending;
 }
 

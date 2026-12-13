@@ -90,3 +90,16 @@ h1, h2, .display { font-family: var(--font-serif); letter-spacing: -0.02em; font
   button, [role='button'] { min-width: 44px; }
   input[type='checkbox'], input[type='radio'] { width: 24px; height: 24px; }
 }
+
+/* t488u mobile floor: no text under 13px, 44x44 touch targets, no sideways scroll below 768px. */
+@media (max-width: 767px) {
+  html, body { overflow-x: hidden; }
+  .text-xs, .label, [class*="text-[11px]"], [class*="text-[12px]"], [class*="text-[10px]"] { font-size: 13px !important; line-height: 1.45; }
+  small, dt, dd, label { font-size: max(13px, 1em); }
+  button, [role="button"], [role="tab"], a.inline-flex, select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height: 44px; }
+  button, [role="button"], [role="tab"] { min-width: 44px; }
+  label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; display: flex; align-items: center; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+  table { display: block; max-width: 100%; overflow-x: auto; }
+  pre, code { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
