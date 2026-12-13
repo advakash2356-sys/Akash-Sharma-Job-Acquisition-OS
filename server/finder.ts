@@ -78,11 +78,11 @@ export function discoverBoards(pool: FoundJob[], maxProbe = 5): { src: string; a
 }
 
 /** "Data PM (12 months contract)" / "Ops Manager - Contract Opportunity" are contract-TYPE roles, not contract-management roles. */
-export const matchTitle = (t: string) => norm(String(t).replace(/\([^)]*\)/g, " ").replace(/\b\d+\s*(months?|mo)\s*contract\b|\bcontract\s*(opportunity|role|position|basis|to hire|-to-hire)\b|\bon contract\b|[-–|]\s*contract\s*$/gi, " "));
+export const matchTitle = (t: string) => norm(String(t).replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\bcontract(?=[ -]+(?:technical |senior )?(?:recruiter|engineer|developer|designer|writer|nurse|teacher|facilitator))|,\s*contract\s*$/gi, " ").replace(/\b\d+\s*(months?|mo)\s*contract\b|\bcontract\s*(opportunity|role|position|basis|to hire|-to-hire)\b|\bon contract\b|[-–|]\s*contract\s*$/gi, " "));
 const termHit = (title: string, terms: string[]) => { const t = matchTitle(title); return terms.some((q) => { const w = norm(q).split(" ").filter((x) => x.length > 2); return w.length && w.every((x) => t.includes(x.replace(/s$/, ""))); }); };
 
 const IN_PLACE = /india|\bind\b|delhi|ncr|gurgaon|gurugram|noida|bengaluru|bangalore|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad|jaipur|apac|asia|anywhere|worldwide|global/i;
-const LVL: [RegExp, string][] = [[/\b(intern|trainee|graduate|entry)\b/i, "entry"], [/\b(junior|jr\.?|associate|coordinator|assistant)\b(?! manager)/i, "mid"], [/\b(senior|sr\.?|lead|principal|specialist)\b/i, "senior"], [/\b(manager|assistant manager|head)\b/i, "manager"], [/\b(director|vp|vice president|chief|general counsel)\b/i, "director"]];
+const LVL: [RegExp, string][] = [[/\b(intern|trainee|graduate|entry)\b/i, "entry"], [/\b(junior|jr\.?|associate|coordinator|assistant)\b(?! manager)(?! (?:corporate |general |legal )?counsel)/i, "mid"], [/\b(senior|sr\.?|lead|principal|specialist)\b/i, "senior"], [/\b(manager|assistant manager|head)\b/i, "manager"], [/\b(director|vp|vice president|chief|general counsel)\b/i, "director"]];
 const RANK: Record<string, number> = { entry: 0, mid: 1, senior: 2, manager: 3, director: 4 };
 const STARTUP_SRC = /Ashby|Lever|Workable|Recruitee|Breezy|Personio|Himalayas|Jobicy|Remotive|Remote OK/i;
 
@@ -95,6 +95,14 @@ const NO_SPONSOR = /\b(?:u\.?s\.? citizens? only|green card|w-?2 only|(?:no|with
 const REQ = /requir|must|mandatory|essential|need|qualif|minimum|eligib|should (have|be|hold)|only/i;
 const CLOSED = /no longer (accepting|available|open)|position (has been )?(filled|closed)|job (is )?(closed|expired)|this job has expired|posting (is )?closed/i;
 
+/** Generic words never decide a title match ("Product Manager" must not match "Contract Manager"). */
+const GENERIC = new Set("manager managers senior sr lead head specialist analyst associate assistant director officer executive principal staff of and the for i ii iii iv global".split(" "));
+/** Every non-generic word of one of the user's own titles/synonyms appears in the job title (any order): "Manager of Contract Operations" fits "Contract Operations Manager". */
+export function coreTitleHit(title: string, mine: string[]): string | null {
+  const t = matchTitle(title).split(" ").map((w) => w.replace(/s$/, ""));
+  for (const m of mine) { const w = norm(m).split(" ").filter((x) => x && !GENERIC.has(x)).map((x) => x.replace(/s$/, "")); if (w.length && w.every((x) => t.some((y) => y === x || (x.length > 3 && y.startsWith(x) && !/^contract(or|ing|ual)/.test(y)) || (x === "op" && y.startsWith("operation"))))) return m; }
+  return null;
+}
 export type Verdict = Hit | { drop: string };
 /** Hard gates first (each drop says why), then score + reasons. Generic: everything comes from the profile. */
 export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today = new Date()): Verdict {
@@ -103,7 +111,8 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   // Gate: title must be one of the target roles
   const tl = matchTitle(j.title);
   const exact = p.titles.find((t) => tl.includes(norm(t))), syn = p.synonyms.find((t) => tl.includes(norm(t)));
-  if (!exact && !syn && !termHit(j.title, terms)) return drop("Title is not one of your target roles");
+  const core = !exact && !syn && coreTitleHit(j.title, [...p.titles, ...p.synonyms]);
+  if (!exact && !syn && !core) return drop("Title is not one of your target roles");
   // Gate: exclusions + learned rules (negative phrases, ambiguous-term context checks)
   const ex = p.exclusions.find((x) => phraseRe(x).test(text)); if (ex) return drop(`Mentions "${ex}" (your exclusions)`);
   const flags: string[] = []; const reasons: string[] = []; let s = 0;
@@ -121,12 +130,12 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
     flags.push(`Mentions ${l}`);
   }
   // Gate: seniority
-  const lvl = LVL.filter(([re]) => re.test(j.title)).map(([, l]) => l).pop();
+  const lvl = /\b(early[- ]career|entry[- ]level|new grad)/i.test(desc) ? "entry" : LVL.filter(([re]) => re.test(j.title)).map(([, l]) => l).pop();
   const d = p.seniority && lvl ? RANK[lvl] - RANK[p.seniority] : 0;
   if (d <= -2) return drop(`Below your level (${lvl})`);
   // Gate: location / work authorisation
   const myPlaces = p.countries.map((c) => COUNTRY[c]).filter(Boolean);
-  const placeOk = (t: string) => !p.countries.length || myPlaces.some((re) => re.test(t)) || /anywhere|worldwide|global/i.test(t) || (p.countries.includes("IN") && IN_PLACE.test(t));
+  const placeOk = (t0: string): boolean => { const inside = /anywhere in ([a-z ,]+)/i.exec(t0); const t = inside ? inside[1] : t0; return !p.countries.length || myPlaces.some((re) => re.test(t)) || (!inside && /anywhere|worldwide|global/i.test(t)) || (p.countries.includes("IN") && IN_PLACE.test(t)); };
   const auth = AUTH.exec(desc);
   const sponsor = p.needsVisa && /visa sponsor|sponsorship (is )?(available|provided|offered)|we (will )?sponsor|relocation (support|assistance|package)/i.test(desc) && !NO_SPONSOR.test(desc);
   if (auth && !placeOk(auth[1]) && !sponsor) return drop(`Needs work authorisation in ${auth[1].trim().split(/\s+/).slice(0, 3).join(" ")}`);
@@ -136,6 +145,9 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   const placeText = j.location.replace(/remote|telecommute|work from home|hybrid|on-?site|\(|\)|,|-/gi, " ").trim();
   const inOk = restricted.length ? restricted.some((r) => placeOk(r) || /asia|apac/i.test(r)) : !placeText || placeOk(j.location);
   if (NO_SPONSOR.test(desc) && !(placeText && placeOk(placeText) && !/anywhere|worldwide|global/i.test(placeText))) return drop("Says no visa sponsorship / citizens only");
+  // "Remote" with no place on a foreign company board is often home-country only: US benefits / time zones / export rules give it away.
+  const homeOnly = /anywhere in the (us|u\.s\.|united states)|401\(?k\)?|\bITAR\b|u\.s\. persons?|within the (us|u\.s\.|united states)|(us|u\.s\.)[- ]based (candidates|applicants)|(eastern|central|mountain|pacific) time( zone)? (preferred|required)|must reside in/i;
+  if (remote && !placeText && !restricted.length && homeOnly.test(desc) && !(p.countries.length && myPlaces.some((re) => re.test(desc)))) return drop("Remote looks home-country only (US benefits / time zone / export rules)");
   if (remote && p.modes.includes("remote") && inOk) { s += 15; reasons.push(`Remote, open to ${p.countries.join("/") || "you"}`); }
   else if (remote && !inOk) return drop(`Remote only for ${(restricted.length ? restricted.join(", ") : placeText).slice(0, 60)}`);
   else if (local && (p.modes.includes("onsite") || p.modes.includes("hybrid"))) { s += 12; reasons.push(`In your area (${p.locations.find((c) => new RegExp(`\\b${esc(c)}\\b`, "i").test(loc))})`); }
@@ -150,7 +162,7 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   const floor = p.currency === "INR" || !usd ? p.salaryFloor : p.salaryFloor;
   if (payMax && floor) { if (payMax < floor * 0.6) return drop(`Pay ${lpa ? `${lpa[1]}–${lpa[2]} LPA` : `$${usd![1]}k–$${usd![2]}k`} is far below your floor`); if (payMax < floor) { s -= 10; flags.push(`Pay ${lpa ? `${lpa[1]}–${lpa[2]} LPA` : `$${usd![1]}k–$${usd![2]}k`} is below your floor`); } else { s += 5; reasons.push("Posted pay meets your floor"); } }
   // Score
-  if (exact) { s += 40; reasons.unshift(`Title matches "${exact}"`); } else if (syn) { s += 32; reasons.unshift(`Title matches synonym "${syn}"`); } else { s += 24; reasons.unshift("Title is a close variant of your target roles"); }
+  if (exact) { s += 40; reasons.unshift(`Title matches "${exact}"`); } else if (syn) { s += 32; reasons.unshift(`Title matches synonym "${syn}"`); } else { s += 28; reasons.unshift(`Title has the key words of "${core}"`); }
   const skills = p.skills.filter((k) => phraseRe(k).test(text));
   if (skills.length) { s += Math.min(20, skills.length * 4); reasons.push(`Skills: ${skills.slice(0, 5).join(", ")}`); }
   if (p.seniority && lvl) { if (d === 0) { s += 15; reasons.push(`Level fits (${lvl})`); } else if (Math.abs(d) === 1) s += 8; else { s -= 10; flags.push("Above your level"); } }

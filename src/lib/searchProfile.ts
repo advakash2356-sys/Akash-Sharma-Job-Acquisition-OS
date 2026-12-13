@@ -36,6 +36,19 @@ export const AKASH_SEARCH_PROFILE: SearchProfile = {
     { kind: 'drop', phrase: '6 days a week', note: 'More than 5 working days a week' },
     { kind: 'drop', phrase: 'court appearances', note: 'Court practice needs a Certificate of Practice' },
     { kind: 'penalty', phrase: 'quota', note: 'Sales quota role' },
+    { kind: 'drop', phrase: 'contract development', note: 'Pharma contract development / manufacturing, not legal contracts' },
+    { kind: 'drop', phrase: 'contract manufacturing', note: 'Pharma contract development / manufacturing, not legal contracts' },
+    { kind: 'drop', phrase: 'site contracts', note: 'Clinical-trial site budgets, not legal contracts' },
+    { kind: 'drop', phrase: 'source to contract', note: 'Procurement sourcing role' },
+    { kind: 'drop', phrase: 'credentialing', note: 'Healthcare payer credentialing' },
+    { kind: 'drop', phrase: 'subcontracts', note: 'Defence / construction subcontracts' },
+    { kind: 'drop', phrase: 'AI trainer', note: 'AI-training gig, not a job' },
+    { kind: 'drop', phrase: 'AI training', note: 'AI-training gig, not a job' },
+    { kind: 'drop', phrase: 'translator', note: 'Translation gig' },
+    { kind: 'penalty', phrase: 'part-time', note: 'Part-time / freelance' },
+    { kind: 'drop', phrase: 'court representation', note: 'Court practice needs a Certificate of Practice' },
+    { kind: 'drop', phrase: 'plaints', note: 'Court practice needs a Certificate of Practice' },
+    { kind: 'penalty', phrase: 'on behalf of a partner company', note: 'Employer not named (intermediary listing)' },
   ],
 };
 export const isAkash = (email?: string | null) => /^(sharmatakash2|adv\.akash2356)@gmail\.com$/i.test(email || '');
@@ -64,7 +77,7 @@ export function cleanSearchProfile(raw: any): SearchProfile {
 export const APPLIED_KEY = 'jaos_applied_v1';
 export interface Applied { company: string; title: string; url?: string }
 const n = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-export const appliedKey = (a: Applied) => `${n(a.company).split(' ')[0]}|${n(a.title).replace(/\b(senior|sr|junior|jr|lead|i{1,3})\b/g, '').replace(/\s+/g, ' ').trim()}`;
+export const appliedKey = (a: Applied) => `${n(a.company).split(' ')[0]}|${n(String(a.title).replace(/^\s*(?:req\s*)?[\d.]+\s*[-–.:]?\s*/i, '')).replace(/\b(senior|sr|junior|jr|lead|i{1,3})\b/g, '').replace(/\s+/g, ' ').trim()}`;
 /** CSV with a header row containing company and title (url optional), e.g. an application log. */
 export function parseAppliedCsv(text: string): Applied[] {
   const rows = text.split(/\r?\n/).filter((l) => l.trim()).map((l) => { const out: string[] = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => x.trim()); });

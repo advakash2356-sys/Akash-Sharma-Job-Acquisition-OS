@@ -34,3 +34,26 @@ test("already-applied dedupe from an imported CSV", () => {
   assert.ok(isApplied({ company: "Veremark", title: "Senior Contracts Manager" }, a));
   assert.ok(!isApplied({ company: "Acme", title: "Contracts Manager" }, a));
 });
+
+test("generic words never decide the title match", () => {
+  assert.match(why({ title: "Senior Product Manager" }), /not one of your target roles/);
+  assert.match(why({ title: "Senior Commercial Account Manager" }), /not one of your target roles/);
+  assert.equal(why({ title: "Manager of Contract Operations", location: "Remote (India)" }), "KEEP");
+});
+
+test("hidden home-country-only remote and 'anywhere in X' are dropped; contractor is not a contract role", () => {
+  assert.match(why({ description: "Draft MSAs. Benefits: 401(k) match, medical." }), /home-country only/);
+  assert.match(why({ location: "Anywhere in France" }), /Remote only for|Abroad/);
+  assert.match(why({ title: "Inside Sales Contractor" }), /not one of your target roles/);
+});
+
+test("employment-type 'contract' and early-career are not matches; Associate Counsel is not junior", () => {
+  assert.match(why({ title: "Global HR Operations Specialist [Contract]" }), /not one of your target roles/);
+  assert.match(why({ title: "Contract Technical Recruiter" }), /not one of your target roles/);
+  assert.match(why({ title: "Legal Operations and Contracts Specialist", description: "We're hiring an early-career specialist to draft NDAs." }), /Below your level/);
+  assert.match(why({ description: "Remote anywhere in the United States. Draft MSAs." }), /home-country only/);
+});
+
+test("requisition-number prefixes do not defeat applied dedupe", () => {
+  assert.ok(isApplied({ company: "innovaccer-analytics", title: "4424 - Senior Legal Expert" }, [{ company: "Innovaccer", title: "Senior Legal Expert" }]));
+});
