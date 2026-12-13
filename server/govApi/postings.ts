@@ -1,6 +1,6 @@
-import { ApiError } from "../../server/handlers.js";
-import { govPostings } from "../../server/govPostings.js";
-import { checkOrigin, clientIp } from "../../server/guard.js";
+import { ApiError } from "../handlers.js";
+import { govPostings } from "../govPostings.js";
+import { checkOrigin, clientIp } from "../guard.js";
 
 /**
  * Public, read-only list of live government postings (no sign-in, no personal data). Akash Sync Agent.
@@ -20,7 +20,7 @@ export function postingsLimit(ip: string, now = Date.now()) {
   list.push(now); hits.set(ip, list);
   if (hits.size > 2000) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW)) hits.delete(k);
 }
-export default async function handler(req: any, res: any) {
+export async function postingsHandler(req: any, res: any) {
   res.setHeader("Vary", "Origin");
   if (req.method !== "GET") return res.status(405).json({ error: "GET only" });
   try {

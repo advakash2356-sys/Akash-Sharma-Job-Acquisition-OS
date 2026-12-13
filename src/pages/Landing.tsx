@@ -103,12 +103,12 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
           <img src="/hero-poster.webp" srcSet="/hero-poster-768.webp 768w, /hero-poster.webp 1280w" sizes="100vw" fetchPriority="high" decoding="async" width={1280} height={720} alt="Silhouette of a job seeker walking toward a sunrise over dark hills" className="absolute inset-0 h-full w-full object-cover" />
           {wide && <video className="absolute inset-0 hidden h-full w-full object-cover motion-safe:block" src="/hero-loop.mp4" poster="/hero-poster.webp" autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />}
         </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/70 to-[#0d0b0a]/60" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/80 to-[#0d0b0a]/65" />
         <div className="hero-copy relative z-30 flex h-full flex-col justify-end px-5 pb-14 pt-[88px] sm:px-10 sm:pb-20">
           <p className="hero-fade label mb-5 text-[#ffb089]">Job Acquisition OS · free, by Akash Sync Agent</p>
           <h1 className="display max-w-[16ch] text-[clamp(2.75rem,min(11.5vw,9svh),11rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.6)] leading-[0.9]">
             <span className="block overflow-hidden"><span className="hero-line block">Your next</span></span>
-            <span className="block overflow-hidden"><span className="hero-line block italic text-[#ff6a2b]">offer</span></span>
+            <span className="block overflow-hidden"><span className="hero-line block italic text-[#ffb089]">offer</span></span>
             <span className="block overflow-hidden"><span className="hero-line block">starts here.</span></span>
           </h1>
           <div className="hero-fade mt-8 flex flex-wrap items-center gap-3">

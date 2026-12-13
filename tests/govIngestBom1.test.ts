@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fromSsc } from '../server/govIngest.ts';
-import { authorised } from '../api/gov/ingest.ts';
+import { authorised } from '../server/govApi/ingest.ts';
 import { fromEmploymentNews, fromS3waas, S3_SITES } from '../server/govOfficial.ts';
 
 test('SSC notice board JSON: open recruitment with end date kept; answer keys dropped', () => {

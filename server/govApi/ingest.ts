@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { govPostings } from "../../server/govPostings.js";
+import { govPostings } from "../govPostings.js";
 /**
  * Daily Vercel cron (and the optional GitHub Action) call this to refresh the official-source ingest from bom1 (Mumbai).
  * Protected by CRON_SECRET (Vercel sends "Authorization: Bearer <CRON_SECRET>" to cron jobs). The value lives only in Vercel env vars.
@@ -9,7 +9,7 @@ export function authorised(header: string | undefined, secret = process.env.CRON
   if (!secret) return false; const want = Buffer.from("Bearer " + secret), got = Buffer.from(String(header || ""));
   return got.length === want.length && timingSafeEqual(got, want);
 }
-export default async function handler(req: any, res: any) {
+export async function ingestHandler(req: any, res: any) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "GET") return res.status(405).json({ error: "GET only" });
   if (!process.env.CRON_SECRET) return res.status(503).json({ error: "CRON_SECRET is not set for this deployment." });
