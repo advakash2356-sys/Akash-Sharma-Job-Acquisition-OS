@@ -17,6 +17,7 @@ export default function About() {
             <li>Reading files: pdf.js (Apache-2.0) and mammoth (BSD-2). Exports: jsPDF (MIT) and docx (MIT).</li>
             <li>Resume format: <a className="underline" href="https://github.com/jsonresume/resume-schema" target="_blank" rel="noreferrer">JSON Resume schema</a> (MIT), ATS layout adapted from <a className="underline" href="https://github.com/rendercv/rendercv" target="_blank" rel="noreferrer">RenderCV</a> (MIT) and <a className="underline" href="https://github.com/rbardini/jsonresume-theme-even" target="_blank" rel="noreferrer">jsonresume-theme-even</a> (MIT). Full notices: <a className="underline" href="https://github.com/advakash2356-sys/Akash-Sharma-Job-Acquisition-OS/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer" data-testid="third-party-link">THIRD_PARTY_NOTICES.md</a> in the repository.</li>
             <li>Interface: React (MIT), Tailwind CSS (MIT), lucide icons (ISC).</li>
+            <li>Fonts (self-hosted, SIL Open Font License 1.1): <a className="underline" href="https://github.com/undercasetype/Fraunces" target="_blank" rel="noreferrer">Fraunces</a>, <a className="underline" href="https://github.com/vercel/geist-font" target="_blank" rel="noreferrer">Geist and Geist Mono</a>, <a className="underline" href="https://github.com/Instrument/instrument-serif" target="_blank" rel="noreferrer">Instrument Serif</a>. Smooth scrolling: Lenis (MIT).</li>
           </ul></Card>
       </div>
     </>

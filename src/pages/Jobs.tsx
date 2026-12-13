@@ -10,6 +10,8 @@ import JobFacts from '../components/JobFacts';
 import { JOB_STATUSES, type Job, type JobScore, type JobStatus, type RecruiterReview } from '../types';
 import { SOURCES, keywordGap, jobFit, jobKeywordText } from '../lib/insights';
 import JobFollowUp from '../components/JobFollowUp';
+import { httpsUrl } from '../lib/urlGuard';
+import { makeSnapshot } from '../lib/snapshot';
 import JobTruth from '../components/JobTruth';
 import { isGhosted } from '../lib/ghost';
 import { todayStr } from '../lib/insights';
@@ -77,7 +79,7 @@ export function JobDetail({ job, onClose, inline }: { job: Job; onClose: () => v
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <span>{job.company}</span>
-        {job.url && <a href={job.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline"><ExternalLink size={13} /> Open posting</a>}
+        {httpsUrl(job.url) && <a href={httpsUrl(job.url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline"><ExternalLink size={13} /> Open posting</a>}
         <Select className="ml-auto h-9 w-40" aria-label="Status" value={job.status}
           onChange={(e) => patch({ ...setStage(job, e.target.value as JobStatus) })}>
           {JOB_STATUSES.map((st) => <option key={st}>{st}</option>)}
@@ -135,8 +137,8 @@ export function JobDetail({ job, onClose, inline }: { job: Job; onClose: () => v
       </div>
 
       <JobFollowUp job={job} patch={patch} go={go} />
-      <div className="mt-3 text-sm" data-testid="resume-snapshot">{job.resumeSnapshot ? <p>Resume snapshot for this application saved {job.resumeSnapshot.at.slice(0, 10)} ({job.resumeSnapshot.text.length} characters). <button type="button" className="min-h-11 underline" onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([job.resumeSnapshot!.text], { type: 'text/plain' })); a.download = 'resume-sent-' + job.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) + '.txt'; a.click(); }}>Download it</button></p>
-        : (profile.resumeText || '').trim() ? <Button variant="outline" className="min-h-11" onClick={() => patch({ resumeSnapshot: { at: new Date().toISOString(), text: profile.resumeText.slice(0, 60000) } })}>Save the resume I'm sending (snapshot)</Button> : null}</div>
+      <div className="mt-3 text-sm" data-testid="resume-snapshot">{job.resumeSnapshot ? <p>Resume snapshot for this application saved {job.resumeSnapshot.at.slice(0, 10)} ({job.resumeSnapshot.text.length} characters); it is deleted automatically when your CV-storage consent ends{job.resumeSnapshot.until ? ' (' + job.resumeSnapshot.until.slice(0, 10) + ')' : ''} or is withdrawn. <button type="button" className="min-h-11 underline" onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([job.resumeSnapshot!.text], { type: 'text/plain' })); a.download = 'resume-sent-' + job.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) + '.txt'; a.click(); }}>Download it</button></p>
+        : (profile.resumeText || '').trim() ? (makeSnapshot(profile.resumeText) ? <Button variant="outline" className="min-h-11" onClick={() => patch({ resumeSnapshot: makeSnapshot(profile.resumeText) })}>Save the resume I'm sending (snapshot)</Button> : <p className="text-xs text-muted-foreground" data-testid="snapshot-needs-consent">Snapshots are kept only while you have ticked the optional CV-storage consent (Privacy page, Manage consent). Without it nothing is saved.</p>) : null}</div>
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         {([['salaryMin', 'Pay min'], ['salaryMax', 'Pay max'], ['offerAmount', 'Offer received']] as const).map(([k, l]) => (

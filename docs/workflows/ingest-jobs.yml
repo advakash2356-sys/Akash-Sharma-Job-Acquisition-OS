@@ -1,3 +1,4 @@
+# OPTIONAL. Shards now refresh automatically from the daily Vercel crons (published to Blob); this workflow only refreshes the committed fallback shards.
 # Copy to .github/workflows/ingest-jobs.yml to turn on (the bot token cannot push workflow files).
 # Every 6 hours: reads employers' public job-board feeds (data/companies.json + data/discovered_slugs.json),
 # diffs against the committed shards and commits public/data/jobs-*.json.gz + data/ingest-report.json.

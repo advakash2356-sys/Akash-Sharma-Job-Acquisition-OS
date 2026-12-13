@@ -1,6 +1,7 @@
 import { ApiError } from "../handlers.js";
 import { checkOrigin, clientIp } from "../guard.js";
 import { detectAts, fetchCompany, type Fetcher } from "../ats/connectors.js";
+import { safeFetcher } from "../safeFetch.js";
 import { classifyRegion } from "../../src/lib/directJobs.js";
 
 /**
@@ -16,10 +17,10 @@ export function atsLimit(ip: string, now = Date.now()) {
   list.push(now); hits.set(ip, list); if (hits.size > 2000) hits.clear();
 }
 const LIVE = new Set(["greenhouse", "lever", "ashby", "workday", "smartrecruiters", "workable"]);
-const f: Fetcher = (url, init) => fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(12000) }) as any;
+const f: Fetcher = (url, init) => safeFetcher(url, init, 12000);
 export async function atsLookup(url: string, fetcher: Fetcher = f) {
-  if (typeof url !== "string" || url.length > 300) throw new ApiError(400, "Paste a careers page URL (up to 300 characters).", "BAD_URL");
-  const c = detectAts(url); if (!c) throw new ApiError(400, "That doesn't look like a web address.", "BAD_URL");
+  if (typeof url !== "string" || url.length > 300) throw new ApiError(400, "Paste an https careers page link (up to 300 characters).", "BAD_URL");
+  const c = detectAts(url); if (!c) throw new ApiError(400, "Only https links to public websites are accepted (no internal, IP-address or http links).", "BAD_URL");
   if (!LIVE.has(c.ats)) return { company: c, live: false, jobs: [], errors: ["No public jobs feed recognised for this page (" + c.ats + "). It can still be queued for the next ingest, which reads schema.org JobPosting data where robots.txt allows."] };
   const r = await fetchCompany(c, fetcher, { maxPages: 3 });
   const jobs = r.jobs.slice(0, 200).map((j) => { const k = classifyRegion(j.location, j.remote, j.title); return { id: j.id, company: j.company, title: j.title, location: j.location, url: j.url, postedAt: j.postedAt, department: j.department, region: k.region, why: k.why }; });

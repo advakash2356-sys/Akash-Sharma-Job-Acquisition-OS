@@ -3,10 +3,11 @@
  * Every connector returns { jobs, errors, meta } and never throws, so one broken feed never fails a run.
  * Endpoints used are the boards' own public, documented-for-embedding JSON feeds; HTML fallbacks respect robots.txt.
  */
+import { httpsUrl, publicHttpsUrl } from "../../src/lib/urlGuard.js";
 export type Ats = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters" | "workable" | "darwinbox" | "keka" | "zoho" | "jsonld";
 export interface Company { name: string; ats: Ats; slug: string; tenant?: string; site?: string; wd?: number; careersUrl?: string; search?: string; tags?: string[] }
 export interface AtsJob { id: string; company: string; title: string; location: string; remote: boolean; department: string; url: string; postedAt?: string; updatedAt?: string; employmentType?: string; text: string; ats: Ats }
-export interface SourceResult { jobs: AtsJob[]; errors: string[]; meta: { company: string; ats: Ats; url: string; ms: number; status?: number; total?: number } }
+export interface SourceResult { jobs: AtsJob[]; errors: string[]; meta: { company: string; ats: Ats; url: string; ms: number; status?: number; total?: number; droppedUrls?: number } }
 export type Fetcher = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ status: number; ok: boolean; text(): Promise<string> }>;
 
 export const UA_ATS = "JAOS-ats-ingest/1.0 (+https://akash-sharma-job-acquisition-os.vercel.app/about; public job feeds only)";
@@ -89,8 +90,8 @@ export function sitemapJobUrls(xml: string, max = 40): string[] {
 
 /** Recognises a careers URL's ATS and slug, so "Add a company career page" can load live jobs. */
 export function detectAts(raw: string): Company | null {
-  let u: URL; try { u = new URL(raw.trim()); } catch { return null; }
-  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const safe = publicHttpsUrl(raw.trim()); if (!safe) return null; // https only, public host, no credentials/ports: internal and IP URLs are refused up front
+  const u = new URL(safe);
   const h = u.hostname.toLowerCase(), p = u.pathname.split("/").filter(Boolean), q = u.searchParams;
   const name = (s: string) => s.replace(/[-_]+/g, " ").replace(/\b\w/g, (x) => x.toUpperCase());
   const mk = (ats: Ats, slug: string, extra: Partial<Company> = {}): Company | null => (okSlug(slug) ? { name: name(slug), ats, slug, ...extra } : null);
@@ -121,14 +122,15 @@ export function endpointFor(c: Company): { url: string; method: "GET" | "POST"; 
     case "darwinbox": return { url: "https://" + c.slug + ".darwinbox.in/ms/candidate/careers", method: "GET" };
     case "keka": return { url: "https://" + c.slug + ".keka.com/careers/", method: "GET" };
     case "zoho": return { url: "https://" + c.slug + ".zohorecruit.com/jobs/Careers", method: "GET" };
-    case "jsonld": return c.careersUrl && /^https:\/\//.test(c.careersUrl) ? { url: c.careersUrl, method: "GET" } : null;
+    case "jsonld": { const s = publicHttpsUrl(c.careersUrl); return s ? { url: s, method: "GET" } : null; }
   }
 }
 
 /** Fetch one company. Never throws. Workday is paged (20 per page, up to maxPages). */
 export async function fetchCompany(c: Company, f: Fetcher, opts: { now?: number; maxPages?: number; searchText?: string; robots?: (url: string) => Promise<boolean> } = {}): Promise<SourceResult> {
   const t0 = Date.now(); const ep = endpointFor(c); const meta: SourceResult["meta"] = { company: c.name, ats: c.ats, url: ep?.url || "", ms: 0 };
-  const done = (jobs: AtsJob[], errors: string[]) => ({ jobs, errors, meta: { ...meta, ms: Date.now() - t0, total: meta.total ?? jobs.length } });
+  // Only https job links are kept (data:, javascript:, http: and the like are dropped at ingest).
+  const done = (all: AtsJob[], errors: string[]) => { const jobs = all.map((j) => ({ ...j, url: httpsUrl(j.url) })).filter((j) => j.url); return { jobs, errors, meta: { ...meta, ms: Date.now() - t0, total: meta.total ?? jobs.length, droppedUrls: all.length - jobs.length } }; };
   if (!ep) return done([], ["invalid or unsupported company config"]);
   const H = { "user-agent": UA_ATS, accept: "application/json, text/html;q=0.8" };
   try {

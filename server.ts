@@ -1,4 +1,5 @@
 import { atsHandler } from "./server/govApi/ats.js";
+import { shardsHandler } from "./server/govApi/shards.js";
 import { govPostings } from "./server/govPostings.js";
 import { requireUser } from "./server/requireUser.js";
 import { publicBanner } from "./server/admin.js";
@@ -26,6 +27,7 @@ async function startServer() {
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
   app.get("/api/gov/postings", async (_req, res) => { try { res.json(await govPostings()); } catch (e: any) { res.status(502).json({ error: e.message }); } });
   app.post("/api/gov/ats", (req, res) => atsHandler(req, res));
+  app.get("/api/gov/shards", (req, res) => shardsHandler(req, res));
   app.get("/api/status", async (_req, res) => res.json({ serverKey: serverKeyConfigured(), freeAi: freeAiAvailable(), googleClientId: googleClientId() || null, banner: await publicBanner() }));
   app.post("/api/auth/google", async (req, res) => {
     try {

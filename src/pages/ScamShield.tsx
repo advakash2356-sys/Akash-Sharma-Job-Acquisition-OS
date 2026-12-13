@@ -86,7 +86,7 @@ export default function ScamShield() {
         {ocr && <p className="text-sm text-muted-foreground">{ocr}</p>}
         {ar && <div className="grid gap-2" data-testid="agent-result">{ar.signs.length ? <ul className="grid gap-2">{ar.signs.map((s, i) => <li key={i} className="rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]"><b style={{ color: COLORS[s.level] }}>{s.title}</b> · {s.detail}{s.match && <span className="mt-1 block text-xs text-muted-foreground">Found: "{s.match}"</span>}</li>)}</ul> : <p className="text-sm">No fee or warning signs found by these rules.</p>}
           <ul className="list-disc pl-5 text-sm">{ar.advice.map((a) => <li key={a}>{a}</li>)}</ul></div>}
-        <a className="w-fit text-sm text-primary underline" href={RA_LINK} target="_blank" rel="noopener noreferrer">Check the agent on eMigrate (official list of active recruiting agents)</a>
+        <a className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline" href={RA_LINK} target="_blank" rel="noopener noreferrer">Check the agent on eMigrate (official list of active recruiting agents)</a>
         <ul className="grid gap-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{AGENT_SOURCES.map((s) => <li key={s.href}><a className="underline" href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}</ul>
         <p className="text-xs text-muted-foreground">Warning signs from simple rules, not a finding that any agent is a fraud. Information, not legal advice.</p>
       </Card>

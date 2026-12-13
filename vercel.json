@@ -8,6 +8,7 @@
   "functions": {
     "api/gov/[action].ts": {
       "maxDuration": 60,
+      "includeFiles": "{data/*.json,public/data/*.json.gz}",
       "regions": [
         "bom1"
       ]
@@ -22,7 +23,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com https://akashsyncagent.goatcounter.com https://*.goatcounter.com; font-src 'self' data:; media-src 'self'; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com/calendar/ https://akashsyncagent.goatcounter.com; frame-src https://accounts.google.com/gsi/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com https://akashsyncagent.goatcounter.com https://*.goatcounter.com; font-src 'self' data:; media-src 'self'; connect-src 'self' https://*.public.blob.vercel-storage.com https://accounts.google.com/gsi/ https://www.googleapis.com/calendar/ https://akashsyncagent.goatcounter.com; frame-src https://accounts.google.com/gsi/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         {
           "key": "X-Content-Type-Options",
@@ -55,7 +56,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com https://akashsyncagent.goatcounter.com https://*.goatcounter.com; font-src 'self' data:; media-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com https://accounts.google.com/gsi/ https://www.googleapis.com/calendar/ https://akashsyncagent.goatcounter.com; frame-src https://accounts.google.com/gsi/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com https://akashsyncagent.goatcounter.com https://*.goatcounter.com; font-src 'self' data:; media-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com https://accounts.google.com/gsi/ https://www.googleapis.com/calendar/ https://akashsyncagent.goatcounter.com; frame-src https://accounts.google.com/gsi/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         {
           "key": "X-Content-Type-Options",
@@ -129,6 +130,10 @@
     {
       "path": "/api/gov/ingest",
       "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/gov/ingest?part=ats",
+      "schedule": "45 0 * * *"
     }
   ]
 }

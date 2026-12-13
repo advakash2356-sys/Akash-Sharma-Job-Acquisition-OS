@@ -10,7 +10,7 @@ import { healthAll, officialIngest, searchIndexDiscovery, type SourceReport } fr
  * emails and phone numbers are stripped from snippets. Nothing is invented: a missing field is shown as "see notice".
  */
 import { dmy } from "./govtFeed.js";
-import { inDomain } from "../src/lib/gov/domain.js";
+import { deepNotice, inDomain } from "../src/lib/gov/domain.js";
 import { cleanTitle, cleanUrl, NOT_A_JOB as NOISE } from "../src/lib/gov/entities.js";
 /** 12-hourly official-source snapshot written by scripts/gov-ingest (GitHub Action, gov-data branch). Akash Sync Agent (t488u). */
 export const GOV_SNAPSHOT_URL = process.env.GOV_SNAPSHOT_URL || "https://raw.githubusercontent.com/advakash2356-sys/Akash-Sharma-Job-Acquisition-OS/gov-data/data/gov-postings.json";
@@ -66,7 +66,7 @@ export function enrich(p: GovPosting, text: string): GovPosting | null {
   const tr = inDomain(p.noticeUrl).tier;
   return { ...p, level: levelOf(`${p.org} ${p.title}`), employmentType: empTypeOf(all), trust: tr, official: p.official && tr !== "UNTRUSTED", ...agesOf(all), eduTags: eduTagsOf(`${p.title} ${p.eligibility} ${text}`) };
 }
-export interface GovFeed { postings: GovPosting[]; /** Aggregator-only notices with no official link found; shown collapsed, marked unverified. */ unverified?: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[]; report?: SourceReport[]; stats?: { beforeHiding: number; verifiedOfficialBefore: number; shown: number; verifiedOfficial: number; verifiedOfficialPct: number; aggregatorHidden: number; dead: number; encodedAmp: number } }
+export interface GovFeed { postings: GovPosting[]; /** Aggregator-only notices with no official link found; shown collapsed, marked unverified. */ unverified?: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[]; report?: SourceReport[]; stats?: { officialDomainLive?: number; unchecked?: number; beforeHiding: number; verifiedOfficialBefore: number; shown: number; verifiedOfficial: number; verifiedOfficialPct: number; aggregatorHidden: number; dead: number; encodedAmp: number } }
 
 export const STATES = ["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Andaman and Nicobar","Chandigarh","Dadra and Nagar Haveli","Daman and Diu","Delhi","Jammu and Kashmir","Ladakh","Lakshadweep","Puducherry"];
 const STATE_HINT: [RegExp, string][] = [
@@ -159,15 +159,23 @@ export async function resolveOfficial(list: GovPosting[], fetchText = async (u: 
     // Match on advertisement number when the page states one.
     const advt = (strip(html).match(/(?:advt\.?|advertisement|notification)\s*no\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\/\-.]{2,30})/i) || [])[1];
     const key = advt ? advt.replace(/[^a-z0-9]/gi, "").toLowerCase() : "";
-    const best = (key.length >= 4 && links.find((u) => u.replace(/[^a-z0-9]/gi, "").toLowerCase().includes(key))) || links.find((u) => /\.pdf/i.test(u)) || links.find((u) => /notif|advert|recruit|career|vacanc/i.test(u)) || links[0];
+    // Only a link that points at the notice itself counts: advertisement-number match, a PDF, or a notice-looking deep page. No home-page fallback.
+    const deep = links.filter((u) => deepNotice(u));
+    const best = (key.length >= 4 && deep.find((u) => u.replace(/[^a-z0-9]/gi, "").toLowerCase().includes(key))) || deep.find((u) => /\.pdf/i.test(u)) || deep.find((u) => /notif|advert|recruit|vacanc/i.test(u));
     if (best) { p.aggregatorUrl = p.noticeUrl; p.noticeUrl = best; p.official = true; }
   }));
   for (const p of list) if (!p.location && p.state) p.location = p.state;
   return list;
 }
 
-export async function govPostings(now = Date.now(), force = false): Promise<GovFeed> {
-  if (!force && cache && now - cache.at < TTL) return cache.out;
+let inflight: Promise<GovFeed> | null = null;
+/** Single-flight: concurrent cold requests share one upstream run (a second caller awaits the first). */
+export function govPostings(now = Date.now(), force = false): Promise<GovFeed> {
+  if (!force && cache && now - cache.at < TTL) return Promise.resolve(cache.out);
+  if (!inflight) inflight = buildGov(now).finally(() => { inflight = null; });
+  return inflight;
+}
+async function buildGov(now: number): Promise<GovFeed> {
   const today = new Date(now).toISOString().slice(0, 10); const warnings: string[] = []; const out: GovPosting[] = []; const sources: string[] = [];
   const qs = ["Recruitment 2026", "Last Date", "Apply Online notification", "Vacancy", "Posts", "Notification"];
   const fh = await Promise.allSettled(qs.map((q) => get(`${FH}?${new URLSearchParams({ q, source: "telegram", countries: "IN", sort: "posted_at", limit: "100" })}`, "application/json").then((r) => r.json())));
@@ -192,10 +200,11 @@ export async function govPostings(now = Date.now(), force = false): Promise<GovF
   // Link health (HEAD then GET, 5 s) on every shown link; 404/410/5xx dropped. Then aggregator-only items (no official link) are hidden
   // by default and official, verified items rank first (t488u criterion 2).
   const { kept, dead } = await healthAll(merged);
-  const isVer = (p: GovPosting) => p.official && p.linkHealth === "live";
+  // "Verified" = official domain AND a deep link to the notice/PDF (not a home, index or listing page) AND the link answered live.
+  const isVer = (p: GovPosting) => p.official && p.linkKind !== "site" && deepNotice(p.noticeUrl) && p.linkHealth === "live";
   const postings = kept.filter((p) => p.official).sort((a, b) => Number(isVer(b)) - Number(isVer(a)) || a.lastDate.localeCompare(b.lastDate)).slice(0, 300);
   const ver = postings.filter(isVer).length;
-  const stats = { beforeHiding: kept.length, verifiedOfficialBefore: kept.filter(isVer).length, shown: postings.length, verifiedOfficial: ver, verifiedOfficialPct: postings.length ? Math.round((ver / postings.length) * 1000) / 10 : 0, aggregatorHidden: kept.length - postings.length, dead, encodedAmp: postings.filter((p) => /&amp;|&#38;/i.test(p.noticeUrl)).length };
+  const stats = { beforeHiding: kept.length, verifiedOfficialBefore: kept.filter(isVer).length, shown: postings.length, verifiedOfficial: ver, officialDomainLive: postings.filter((p) => p.official && p.linkHealth === "live").length, unchecked: postings.filter((p) => p.linkHealth !== "live").length, verifiedOfficialPct: postings.length ? Math.round((ver / postings.length) * 1000) / 10 : 0, aggregatorHidden: kept.length - postings.length, dead, encodedAmp: postings.filter((p) => /&amp;|&#38;/i.test(p.noticeUrl)).length };
   // Not hidden any more: aggregator-only notices go to a separate, collapsed "Unverified" list with a search-the-official-site link.
   const unverified = kept.filter((p) => !p.official).sort((a, b) => a.lastDate.localeCompare(b.lastDate)).slice(0, 100);
   if (unverified.length) warnings.push(`${unverified.length} aggregator-only notices listed separately as unverified (no official link found yet)`);

@@ -90,7 +90,7 @@ export interface Job {
   score?: JobScore;
   tailoredResume?: string;
   /** Resume text as it was when this job was saved from Direct employer jobs (per-application snapshot, this browser only). */
-  resumeSnapshot?: { at: string; text: string };
+  resumeSnapshot?: { at: string; text: string; until?: string };
   /** Structured ATS resume (JSON Resume subset) tailored to THIS job. tailoredResume holds its plain text. */
   tailoredResumeDoc?: import('./lib/resumeDoc').ResumeDoc;
   /** When each document for this job was generated and downloaded (ISO). Labels and the guided flow read this. */

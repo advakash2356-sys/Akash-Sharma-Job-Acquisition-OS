@@ -45,7 +45,7 @@ test('one broken feed never throws: returns { jobs, errors, meta }', async () =>
 test('Add a company: never fetches the pasted host; generic pages are queue-only', async () => {
   const seen: string[] = []; const f: Fetcher = async (u) => { seen.push(u); return { status: 200, ok: true, text: async () => '[]' }; };
   const r = await atsLookup('https://jobs.lever.co/acme', f); assert.equal(r.live, true); assert.deepEqual(seen, ['https://api.lever.co/v0/postings/acme?mode=json']);
-  const g = await atsLookup('http://169.254.169.254/latest', f); assert.equal(g.live, false); assert.equal(seen.length, 1);
+  await assert.rejects(() => atsLookup('http://169.254.169.254/latest', f), (e: any) => e.status === 400 && !/169/.test(e.message)); assert.equal(seen.length, 1);
 });
 test('eligibility: India / remote-open / excluded, each with a reason', () => {
   assert.equal(classifyRegion('Bengaluru, Karnataka, India', false).region, 'india');

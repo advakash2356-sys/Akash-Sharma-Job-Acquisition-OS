@@ -10,6 +10,8 @@ import { classify } from '../lib/onestop/category';
 import { ageOn, matchResume, resumeFacts } from '../lib/gov/resumeMatch';
 import { readOfferFile } from '../lib/docText';
 import { PinnedPortals, UnverifiedList } from './GovPortals';
+import { deepNotice } from '../lib/gov/domain';
+const isVerifiedNotice = (p: any) => p.official && p.linkKind !== 'site' && deepNotice(p.noticeUrl) && p.linkHealth === 'live';
 /** t345u: split age-capped cadre exams from all-age lateral / consultant / Young Professional roles. */
 export const govTrack = (p: { title: string; org: string; employmentType?: string }) => (p.employmentType && /contractual|deputation|fellowship/.test(p.employmentType)) || classify({ title: p.title, company: p.org, gov: true }) === 'gov-lateral' ? 'lateral' : 'cadre';
 
@@ -123,7 +125,7 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
             <div><dt className="inline text-muted-foreground">Vacancies: </dt><dd className="inline">{p.vacancies || 'see notice'}</dd></div>
             {p.eligibility && <div className="sm:col-span-2"><dt className="inline text-muted-foreground">Eligibility: </dt><dd className="inline">{p.eligibility}</dd></div>}
           </dl>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm"><a className="inline-flex items-center gap-1 text-primary underline" href={p.noticeUrl} target="_blank" rel="noopener noreferrer">{(p as any).linkHealth === 'unknown' && <span className="text-xs text-muted-foreground" data-testid="gp-unverified">Link not verified (site did not answer our check)</span>}{p.official ? ((p as any).linkKind === 'site' ? 'Official site (find the advert there)' : 'Read official notice') : 'Notice page (aggregator, find the official link there)'} <ExternalLink size={13} /></a>{p.official && <span className="text-xs text-primary" data-testid="gp-verified">✓ Official domain ({p.trust === 'WHITELIST_PSU' ? 'listed public-sector site' : '.gov.in / .nic.in / .ac.in'})</span>}
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm"><a className="inline-flex items-center gap-1 text-primary underline" href={p.noticeUrl} target="_blank" rel="noopener noreferrer">{((p as any).linkHealth === 'unknown' || (p as any).linkHealth === 'unchecked') && <span className="text-xs text-muted-foreground" data-testid="gp-unverified">Link unchecked (the site did not answer our check)</span>}{p.official ? ((p as any).linkKind === 'site' ? 'Official site (find the advert there)' : 'Read official notice') : 'Notice page (aggregator, find the official link there)'} <ExternalLink size={13} /></a>{p.official && (isVerifiedNotice(p) ? <span className="text-xs text-primary" data-testid="gp-verified">✓ Verified notice link on an official domain ({p.trust === 'WHITELIST_PSU' ? 'listed public-sector site' : '.gov.in / .nic.in / .ac.in'})</span> : <span className="text-xs text-muted-foreground" data-testid="gp-unchecked">Unchecked: official domain, but not confirmed to be the notice itself{(p as any).linkKind === 'site' ? ' (listing page)' : ''}</span>)}
             {p.applyUrl && <a className="text-primary underline" href={p.applyUrl} target="_blank" rel="noopener noreferrer">Apply link</a>}
             <span className="text-xs text-muted-foreground">via {p.source} · last verified {fmt(p.verifiedAt)}</span></div>
         </li>); })}</ul>

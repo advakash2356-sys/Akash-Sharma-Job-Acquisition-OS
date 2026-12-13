@@ -3,16 +3,29 @@ import { Badge, Button, Card, Dialog, Input, Label, Select } from './ui';
 import { useApp } from '../lib/state';
 import { uid, today } from '../lib/utils';
 import { resumeFacts } from '../lib/gov/resumeMatch';
+import { httpsUrl, publicHttpsUrl } from '../lib/urlGuard';
+import { makeSnapshot } from '../lib/snapshot';
 import { applyFilters, badges, DEFAULT_FILTERS, filtersFromHash, filtersToHash, hiringVelocity, isAgency, keywordCoverage, preflight, expandQuery, type DJob, type Filters } from '../lib/directJobs';
 
 /** Direct-employer jobs from committed gzip shards (public/data/jobs-*.json.gz). Filtering runs in the browser. Akash Sync Agent. */
-async function loadShard(name: string): Promise<{ generatedAt?: string; jobs: DJob[] }> {
+type Shard = { generatedAt?: string; jobs: DJob[] };
+async function fetchShard(url: string): Promise<Shard> {
   try {
-    const r = await fetch('/data/' + name); if (!r.ok || !r.body) return { jobs: [] };
+    const r = await fetch(url); if (!r.ok || !r.body) return { jobs: [] };
     const enc = r.headers.get('content-encoding') || '';
     const buf = /gzip/.test(enc) ? await r.text() : await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
-    return JSON.parse(buf);
+    const s = JSON.parse(buf) as Shard;
+    return { ...s, jobs: (s.jobs || []).filter((j) => httpsUrl(j.url)) }; // only https job links are ever rendered (no data:, javascript:, http:)
   } catch { return { jobs: [] }; }
+}
+/** The daily cron publishes fresh shards to Vercel Blob; /api/gov/shards lists them. We load the Blob copy and the committed copy and keep the newer, so the committed shards are always the fallback. */
+const BLOB = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/jobs\//;
+let manifest: Promise<Record<string, { url: string }>> | null = null;
+const getManifest = () => (manifest ||= fetch('/api/gov/shards').then((r) => (r.ok ? r.json() : {})).then((j: any) => j.shards || {}).catch(() => ({})));
+export async function loadShard(name: string): Promise<Shard> {
+  const m = (await getManifest())[name.replace('.json.gz', '')]; const u = m && BLOB.test(m.url) ? m.url : '';
+  const [local, fresh] = await Promise.all([fetchShard('/data/' + name), u ? fetchShard(u) : Promise.resolve<Shard>({ jobs: [] })]);
+  return fresh.jobs.length && (fresh.generatedAt || '') >= (local.generatedAt || '') ? fresh : local;
 }
 const QUEUE = 'jaos_ats_queue_v1';
 const H44 = 'min-h-11';
@@ -29,9 +42,9 @@ export default function DirectJobs() {
   const set = (p: Partial<Filters>) => { setF({ ...f, ...p }); setLimit(30); };
   const share = async () => { const u = location.origin + '/' + filtersToHash(f); try { await navigator.clipboard.writeText(u); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { prompt('Copy this link', u); } };
   const save = (j: DJob) => {
-    const snap = (profile.resumeText || '').trim();
+    const snap = makeSnapshot(profile.resumeText || '');
     setJobs((js) => [{ id: uid(), title: j.title, company: j.company, url: j.url, description: j.text || j.title, source: 'Company site', status: 'Saved', createdAt: today(), notes: 'From ' + j.ats + ' board. ' + j.why, interviews: [],
-      resumeSnapshot: snap ? { at: new Date().toISOString(), text: snap.slice(0, 60000) } : undefined } as any, ...js]);
+      resumeSnapshot: snap } as any, ...js]);
   };
   const syn = expandQuery(f.q);
   return (
@@ -90,7 +103,7 @@ function Preflight({ job, onClose }: { job: DJob; onClose: () => void }) {
           {cov.missing.length > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="pf-missing">Missing from your resume: {cov.missing.join(', ')}</p>}
           {!job.text && <p className="mt-1 text-xs text-muted-foreground">This board did not give us the full description, so coverage uses the title only. Open the posting to read it.</p>}</div>
         <div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" className={H44} onClick={onClose}>Close</Button>
-          <a className={'inline-flex items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground ' + H44} href={job.url} target="_blank" rel="noopener noreferrer">{blocks ? 'Apply anyway (' + blocks + ' blocker' + (blocks > 1 ? 's' : '') + ')' : 'Open application'}</a></div>
+          <a className={'inline-flex items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground ' + H44} href={httpsUrl(job.url) || undefined} target="_blank" rel="noopener noreferrer">{blocks ? 'Apply anyway (' + blocks + ' blocker' + (blocks > 1 ? 's' : '') + ')' : 'Open application'}</a></div>
       </div>
     </Dialog>
   );
@@ -99,8 +112,8 @@ function Preflight({ job, onClose }: { job: DJob; onClose: () => void }) {
 function AddCompany() {
   const [url, setUrl] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState<any>(null); const [err, setErr] = useState('');
   const [queue, setQueue] = useState<any[]>(() => { try { return JSON.parse(localStorage.getItem(QUEUE) || '[]'); } catch { return []; } });
-  const load = async () => { setBusy(true); setErr(''); setRes(null); try { const r = await fetch('/api/gov/ats', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Failed'); setRes(j); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
-  const enqueue = () => { if (!res?.company) return; const q = [...queue.filter((c) => !(c.ats === res.company.ats && c.slug === res.company.slug)), res.company]; setQueue(q); localStorage.setItem(QUEUE, JSON.stringify(q)); };
+  const load = async () => { setErr(''); setRes(null); if (!publicHttpsUrl(url.trim())) { setErr('Only https links to public company websites are accepted (no internal, IP-address or http links).'); return; } setBusy(true); try { const r = await fetch('/api/gov/ats', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Failed'); setRes({ ...j, jobs: (j.jobs || []).filter((x: any) => httpsUrl(x.url)) }); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
+  const enqueue = () => { if (!res?.company || res.company.careersUrl && !publicHttpsUrl(res.company.careersUrl)) return; const q = [...queue.filter((c) => !(c.ats === res.company.ats && c.slug === res.company.slug)), res.company]; setQueue(q); localStorage.setItem(QUEUE, JSON.stringify(q)); };
   return (
     <div className="mt-6 border-t border-border pt-4" data-testid="add-company">
       <h3 className="font-semibold">Add a company career page</h3>
@@ -109,7 +122,7 @@ function AddCompany() {
       {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
       {res && <div className="mt-2 text-sm" data-testid="ac-result"><p>Detected <b>{res.company.ats}</b> · {res.company.slug} · {res.live ? res.jobs.length + ' live jobs' + (res.total && res.total > res.jobs.length ? ' (of ' + res.total + ')' : '') : 'not loaded live'}</p>
         {res.errors?.map((e: string) => <p key={e} className="text-xs text-muted-foreground">{e}</p>)}
-        <ul className="mt-1 max-h-64 overflow-auto">{res.jobs.slice(0, 50).map((j: any) => <li key={j.id} className="py-1"><a className="inline-flex min-h-11 items-center underline break-words" href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a> <span className="text-xs text-muted-foreground">{j.location} · {j.region ? 'fits: ' + j.why : 'excluded: ' + j.why}</span></li>)}</ul>
+        <ul className="mt-1 max-h-64 overflow-auto">{res.jobs.slice(0, 50).map((j: any) => <li key={j.id} className="py-1"><a className="inline-flex min-h-11 items-center underline break-words" href={httpsUrl(j.url) || undefined} target="_blank" rel="noopener noreferrer">{j.title}</a> <span className="text-xs text-muted-foreground">{j.location} · {j.region ? 'fits: ' + j.why : 'excluded: ' + j.why}</span></li>)}</ul>
         <Button variant="outline" className={'mt-2 ' + H44} onClick={enqueue}>Queue for the shared ingest</Button></div>}
       {queue.length > 0 && <p className="mt-2 text-xs text-muted-foreground" data-testid="ac-queue">Queued in this browser: {queue.map((c) => c.ats + ':' + c.slug).join(', ')}. The shared list only changes when the owner adds them to data/discovered_slugs.json. <button type="button" className="min-h-11 underline" onClick={() => navigator.clipboard?.writeText(JSON.stringify(queue, null, 1))}>Copy as JSON</button></p>}
     </div>
