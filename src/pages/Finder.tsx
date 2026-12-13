@@ -6,11 +6,12 @@ import { useLocalState } from '../lib/useLocalState';
 import { scoped } from '../lib/storage';
 import { authedFetch } from '../lib/api';
 import { today } from '../lib/utils';
-import { SEARCH_PROFILE_KEY, cleanSearchProfile, defaultSearchProfile, type SearchProfile } from '../lib/searchProfile';
+import { APPLIED_KEY, SEARCH_PROFILE_KEY, cleanSearchProfile, defaultSearchProfile, isApplied, parseAppliedCsv, type Applied, type LearnedRule, type SearchProfile } from '../lib/searchProfile';
 import type { Job } from '../types';
 
 interface Hit { id: string; title: string; company: string; location: string; url: string; postedAt: string; source: string; description: string; score: number; reasons: string[]; flags: string[]; lesserKnown?: boolean }
-interface Out { jobs: Hit[]; terms: string[]; boards: string[]; steps: string[]; warnings: string[] }
+interface Drop { title: string; company: string; url: string; source: string; reason: string }
+interface Out { dropped?: Drop[]; jobs: Hit[]; terms: string[]; boards: string[]; steps: string[]; warnings: string[] }
 
 const csv = (a: string[]) => a.join(', ');
 const uncsv = (s: string) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
@@ -18,11 +19,15 @@ const uncsv = (s: string) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boole
 /** Per-user Search Profile + the generic finder it drives (server/finder.ts). Saved in this browser per account; export/import as JSON. */
 export default function Finder() {
   const { user, setJobs, jobs, go } = useApp();
-  const [sp, setSp] = useLocalState<SearchProfile>(scoped(SEARCH_PROFILE_KEY, user?.uid || 'guest'), defaultSearchProfile(user?.email));
+  const [stored, setSp] = useLocalState<SearchProfile>(scoped(SEARCH_PROFILE_KEY, user?.uid || 'guest'), defaultSearchProfile(user?.email));
+  const sp: SearchProfile = { ...defaultSearchProfile(user?.email), ...stored }; // older saved profiles get the new fields
+  const [applied, setApplied] = useLocalState<Applied[]>(scoped(APPLIED_KEY, user?.uid || 'guest'), []);
+  const [rule, setRule] = useState<LearnedRule>({ kind: 'drop', phrase: '', context: '', note: '' });
+  const csvFile = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [out, setOut] = useState<Out | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const set = (p: Partial<SearchProfile>) => setSp({ ...sp, ...p });
-  const list = (k: 'titles' | 'synonyms' | 'skills' | 'locations' | 'countries' | 'exclusions', label: string, hint: string) => (
+  const list = (k: 'titles' | 'synonyms' | 'skills' | 'locations' | 'countries' | 'exclusions' | 'lacks', label: string, hint: string) => (
     <div><Label htmlFor={`sp-${k}`} hint={hint}>{label}</Label><Input id={`sp-${k}`} data-testid={`sp-${k}`} defaultValue={csv(sp[k])} onBlur={(e) => set({ [k]: uncsv(e.target.value) } as any)} /></div>);
   const find = async () => {
     setBusy(true); setErr('');
@@ -39,6 +44,13 @@ export default function Finder() {
       found: { provider: 'freehire', id: h.id, source: h.source, postedAt: h.postedAt, location: h.location, fit: { score: h.score, kind: 'keyword', summary: h.reasons.join('. ') } } as any } as Job;
     setJobs((js) => [job, ...js]); go('job', id);
   };
+  const importApplied = async (f?: File) => { if (!f) return; try { const a = parseAppliedCsv(await f.text()); setApplied(a); setErr(''); } catch (e: any) { setErr(e.message || 'Could not read that CSV.'); } };
+  const addRule = () => { if (!rule.phrase.trim()) return; set({ rules: [...sp.rules, { ...rule, phrase: rule.phrase.trim() }] }); setRule({ kind: 'drop', phrase: '', context: '', note: '' }); };
+  // Already applied / already in your pipeline: hidden here, listed under "why hidden".
+  const known = [...applied, ...jobs.map((j) => ({ company: j.company, title: j.title, url: j.url }))];
+  const shown = out ? out.jobs.filter((h) => !isApplied(h, known)) : [];
+  const drops: Drop[] = out ? [...out.jobs.filter((h) => isApplied(h, known)).map((h) => ({ ...h, reason: 'Already applied / in your pipeline' })), ...(out.dropped || [])] : [];
+  const byReason = drops.reduce<Record<string, number>>((m, d) => { const k = d.reason.replace(/\(.*\)|".*"/g, '').trim(); m[k] = (m[k] || 0) + 1; return m; }, {});
   const exportJson = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(sp, null, 2)], { type: 'application/json' })); a.download = `search-profile-${today()}.json`; a.click(); };
   const importJson = async (f?: File) => { if (!f) return; try { setSp(cleanSearchProfile(JSON.parse(await f.text()))); setErr(''); location.reload(); } catch { setErr('That file is not a search profile.'); } };
 
@@ -66,7 +78,21 @@ export default function Finder() {
           <label className="flex items-center gap-1"><input type="checkbox" checked={sp.needsRelocation} onChange={(e) => set({ needsRelocation: e.target.checked })} /> Needs relocation support</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={sp.preferStartups} onChange={(e) => set({ preferStartups: e.target.checked })} /> Include lesser-known startups</label>
         </div>
-        {list('exclusions', 'Never show jobs that mention', 'e.g. court practice, COP, B.Tech')}
+        {list('exclusions', 'Never show jobs that mention', 'e.g. court practice, internship')}
+        {list('lacks', "Licences / degrees you don't have", 'Jobs that REQUIRE one are hidden, e.g. certificate of practice, CPA')}
+        <div className="sm:col-span-2" data-testid="sp-rules"><Label hint="Teach the finder: hide a phrase, require context for an ambiguous word, or lower a score. No code needed.">Learned rules ({sp.rules.length})</Label>
+          <ul className="mb-2 space-y-1 text-xs">{sp.rules.map((r, i) => <li key={i} className="flex items-center gap-2"><Badge tone="primary">{r.kind}</Badge><span>"{r.phrase}"{r.kind === 'needs' && r.context ? ` needs: ${r.context}` : ''}{r.note ? ` — ${r.note}` : ''}</span><button type="button" className="text-danger underline" onClick={() => set({ rules: sp.rules.filter((_, j) => j !== i) })} aria-label={`Remove rule ${r.phrase}`}>remove</button></li>)}</ul>
+          <div className="grid gap-2 sm:grid-cols-[8rem_1fr_1fr_1fr_auto]">
+            <Select aria-label="Rule kind" value={rule.kind} onChange={(e) => setRule({ ...rule, kind: e.target.value as any })}><option value="drop">hide if</option><option value="needs">needs context</option><option value="penalty">lower score</option></Select>
+            <Input aria-label="Phrase" placeholder="Phrase, e.g. CLM" value={rule.phrase} onChange={(e) => setRule({ ...rule, phrase: e.target.value })} data-testid="rule-phrase" />
+            <Input aria-label="Context words" placeholder="Context words (for needs)" value={rule.context} onChange={(e) => setRule({ ...rule, context: e.target.value })} disabled={rule.kind !== 'needs'} />
+            <Input aria-label="Why" placeholder="Why (shown as the reason)" value={rule.note} onChange={(e) => setRule({ ...rule, note: e.target.value })} />
+            <Button size="sm" variant="outline" onClick={addRule} data-testid="rule-add">Add rule</Button>
+          </div></div>
+        <div className="flex flex-wrap items-center gap-2 text-sm sm:col-span-2"><span data-testid="applied-count">Already applied: {applied.length} imported + {jobs.length} in your pipeline (hidden from results)</span>
+          <Button size="sm" variant="outline" onClick={() => csvFile.current?.click()}><Upload size={14} /> Import applied list (CSV with company, title)</Button>
+          {applied.length > 0 && <Button size="sm" variant="ghost" onClick={() => setApplied([])}>Clear</Button>}
+          <input ref={csvFile} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => importApplied(e.target.files?.[0])} /></div>
         <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
           <Button onClick={find} disabled={busy || !sp.titles.length} data-testid="find-jobs">{busy ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} {busy ? 'Searching…' : 'Find jobs for this profile'}</Button>
           <Button variant="outline" onClick={exportJson}><Download size={15} /> Export profile</Button>
@@ -78,7 +104,7 @@ export default function Finder() {
       {out && <>
         <Card className="mb-4 text-sm" data-testid="finder-steps"><div className="label mb-2 text-muted-foreground">How these were found</div><ol className="list-decimal space-y-1 pl-5">{out.steps.map((s) => <li key={s}>{s}</li>)}</ol>{out.warnings.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Some sources were slow: {out.warnings.join(' · ')}</p>}</Card>
         <div className="grid gap-3" data-testid="finder-results">
-          {out.jobs.map((h) => (
+          {shown.map((h) => (
             <Card key={h.id} className="flex flex-wrap items-start gap-3 p-4 [overflow-wrap:anywhere]">
               <div className="min-w-0 flex-1"><div className="font-medium">{h.title}</div><div className="text-sm text-muted-foreground">{h.company} · {h.location || 'location not stated'} · {h.source}{h.postedAt ? ` · ${h.postedAt}` : ''}</div>
                 <ul className="mt-1 text-xs text-muted-foreground" data-testid="finder-reasons">{h.reasons.map((r) => <li key={r}>✓ {r}</li>)}{h.flags.map((f) => <li key={f} className="text-danger">! {f}</li>)}</ul></div>
@@ -87,8 +113,10 @@ export default function Finder() {
               <Button size="sm" onClick={() => open(h)} data-testid="finder-open">Save & open job</Button>
               <a className="inline-flex items-center gap-1 text-sm text-primary underline" href={h.url} target="_blank" rel="noopener noreferrer">Posting <ExternalLink size={13} /></a>
             </Card>))}
-          {out.jobs.length === 0 && <p className="text-muted-foreground">No eligible matches right now. Add synonyms, widen countries or work modes, then try again.</p>}
+          {shown.length === 0 && <p className="text-muted-foreground">No eligible matches right now. Add synonyms, widen countries or work modes, then try again.</p>}
         </div>
+        {drops.length > 0 && <details className="mt-4 text-sm" data-testid="finder-dropped"><summary className="cursor-pointer text-muted-foreground">Why {drops.length} other jobs were hidden: {Object.entries(byReason).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} (${v})`).join(' · ')}</summary>
+          <ul className="mt-2 space-y-1 text-xs">{drops.slice(0, 150).map((d, i) => <li key={i}><a className="underline" href={d.url} target="_blank" rel="noopener noreferrer">{d.title}</a> · {d.company} · <span className="text-danger">{d.reason}</span></li>)}</ul></details>}
       </>}
     </>
   );

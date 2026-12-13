@@ -7,9 +7,16 @@ export interface SearchProfile {
   years: number; modes: WorkModeP[]; locations: string[]; countries: string[];
   shift: Shift; salaryFloor: number; currency: 'INR' | 'USD' | 'GBP' | 'EUR';
   needsVisa: boolean; needsRelocation: boolean; exclusions: string[]; preferStartups: boolean;
+  /** Licences / degrees / documents this person does NOT have. A job that REQUIRES one is hidden. */
+  lacks: string[];
+  /** Learned rules: add new ones from the panel, no code change needed. */
+  rules: LearnedRule[];
 }
+/** drop: hide a job that mentions `phrase`. needs: if `phrase` appears, the description must also mention one of `context`
+ *  (comma separated) or the job is hidden (ambiguous terms like CLM). penalty: lower the score and flag it. */
+export interface LearnedRule { kind: 'drop' | 'needs' | 'penalty'; phrase: string; context?: string; note?: string }
 export const SEARCH_PROFILE_KEY = 'jaos_search_profile_v1';
-export const EMPTY_SEARCH_PROFILE: SearchProfile = { titles: [], synonyms: [], skills: [], seniority: '', years: 0, modes: ['remote', 'hybrid', 'onsite'], locations: [], countries: ['IN'], shift: 'any', salaryFloor: 0, currency: 'INR', needsVisa: false, needsRelocation: false, exclusions: [], preferStartups: true };
+export const EMPTY_SEARCH_PROFILE: SearchProfile = { titles: [], synonyms: [], skills: [], seniority: '', years: 0, modes: ['remote', 'hybrid', 'onsite'], locations: [], countries: ['IN'], shift: 'any', salaryFloor: 0, currency: 'INR', needsVisa: false, needsRelocation: false, exclusions: [], preferStartups: true, lacks: [], rules: [] };
 
 /** Akash's own profile (legal/contract ops, ~9 yrs, remote India + US shift first, Delhi NCR, abroad only with visa+relocation, floor ₹20 LPA). */
 export const AKASH_SEARCH_PROFILE: SearchProfile = {
@@ -18,8 +25,18 @@ export const AKASH_SEARCH_PROFILE: SearchProfile = {
   skills: ['CLM', 'Icertis', 'contract drafting', 'redlining', 'NDA', 'MSA', 'SOW', 'DPA', 'GDPR', 'DPDP', 'deal desk', 'legal operations', 'contract management', 'privacy', 'process improvement', 'team lead', 'stakeholder', 'US clients'],
   seniority: 'manager', years: 9, modes: ['remote', 'hybrid', 'onsite'], locations: ['Delhi', 'New Delhi', 'Gurugram', 'Gurgaon', 'Noida'], countries: ['IN'],
   shift: 'us', salaryFloor: 2000000, currency: 'INR', needsVisa: true, needsRelocation: true,
-  exclusions: ['court practice', 'litigation associate', 'certificate of practice', 'COP', 'B.Tech', 'engineering degree', 'six days', '6 days a week', 'intern', 'internship'],
+  exclusions: ['court practice', 'intern', 'internship'],
   preferStartups: true,
+  lacks: ['certificate of practice', 'practising certificate', 'COP', 'licensed attorney', 'admitted to the bar', 'bar admission', 'J.D.', 'B.Tech', 'engineering degree', 'chartered accountant', 'CPA', 'company secretary', 'valid passport'],
+  rules: [
+    { kind: 'needs', phrase: 'CLM', context: 'contract, agreement, redline, legal, negotiat, clause', note: 'CLM here is not contract lifecycle management' },
+    { kind: 'drop', phrase: 'customer lifecycle', note: 'Customer lifecycle marketing, not contracts' },
+    { kind: 'drop', phrase: 'lifecycle marketing', note: 'Marketing role, not contracts' },
+    { kind: 'drop', phrase: 'six days', note: 'More than 5 working days a week' },
+    { kind: 'drop', phrase: '6 days a week', note: 'More than 5 working days a week' },
+    { kind: 'drop', phrase: 'court appearances', note: 'Court practice needs a Certificate of Practice' },
+    { kind: 'penalty', phrase: 'quota', note: 'Sales quota role' },
+  ],
 };
 export const isAkash = (email?: string | null) => /^(sharmatakash2|adv\.akash2356)@gmail\.com$/i.test(email || '');
 export const defaultSearchProfile = (email?: string | null): SearchProfile => (isAkash(email) ? AKASH_SEARCH_PROFILE : EMPTY_SEARCH_PROFILE);
@@ -38,5 +55,23 @@ export function cleanSearchProfile(raw: any): SearchProfile {
     shift: pick(r.shift, ['any', 'us', 'uk', 'night', 'day'] as const, 'any'),
     salaryFloor: Math.max(0, Number(r.salaryFloor) || 0), currency: pick(r.currency, ['INR', 'USD', 'GBP', 'EUR'] as const, 'INR'),
     needsVisa: r.needsVisa === true, needsRelocation: r.needsRelocation === true, exclusions: list(r.exclusions, 25, 60), preferStartups: r.preferStartups !== false,
+    lacks: list(r.lacks, 25, 60),
+    rules: (Array.isArray(r.rules) ? r.rules : []).slice(0, 40).map((x: any) => ({ kind: pick(x?.kind, ['drop', 'needs', 'penalty'] as const, 'drop'), phrase: String(x?.phrase ?? '').trim().slice(0, 60), context: String(x?.context ?? '').trim().slice(0, 200), note: String(x?.note ?? '').trim().slice(0, 120) })).filter((x: LearnedRule) => x.phrase),
   };
+}
+
+/** Already-applied list (imported CSV or saved jobs) -> keys for de-duplication. */
+export const APPLIED_KEY = 'jaos_applied_v1';
+export interface Applied { company: string; title: string; url?: string }
+const n = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const appliedKey = (a: Applied) => `${n(a.company).split(' ')[0]}|${n(a.title).replace(/\b(senior|sr|junior|jr|lead|i{1,3})\b/g, '').replace(/\s+/g, ' ').trim()}`;
+/** CSV with a header row containing company and title (url optional), e.g. an application log. */
+export function parseAppliedCsv(text: string): Applied[] {
+  const rows = text.split(/\r?\n/).filter((l) => l.trim()).map((l) => { const out: string[] = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => x.trim()); });
+  const h = (rows.shift() || []).map((x) => x.toLowerCase()); const ci = h.indexOf('company'), ti = h.indexOf('title'), ui = h.indexOf('url');
+  if (ci < 0 || ti < 0) throw new Error('The CSV needs "company" and "title" columns.');
+  return rows.map((r) => ({ company: r[ci] || '', title: r[ti] || '', url: ui >= 0 ? r[ui] : undefined })).filter((a) => a.company && a.title).slice(0, 2000);
+}
+export function isApplied(j: { company: string; title: string; url?: string }, applied: Applied[]): boolean {
+  const k = appliedKey(j); return applied.some((a) => appliedKey(a) === k || (!!a.url && !!j.url && a.url.replace(/\/+$/, '') === j.url.replace(/\/+$/, '')));
 }

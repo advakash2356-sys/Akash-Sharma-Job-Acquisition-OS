@@ -82,57 +82,101 @@ export const matchTitle = (t: string) => norm(String(t).replace(/\([^)]*\)/g, " 
 const termHit = (title: string, terms: string[]) => { const t = matchTitle(title); return terms.some((q) => { const w = norm(q).split(" ").filter((x) => x.length > 2); return w.length && w.every((x) => t.includes(x.replace(/s$/, ""))); }); };
 
 const IN_PLACE = /india|\bind\b|delhi|ncr|gurgaon|gurugram|noida|bengaluru|bangalore|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad|jaipur|apac|asia|anywhere|worldwide|global/i;
-const VISA = /visa sponsor|sponsorship|relocation (support|assistance|package)|we (will )?sponsor|relocate you/i;
 const LVL: [RegExp, string][] = [[/\b(intern|trainee|graduate|entry)\b/i, "entry"], [/\b(junior|jr\.?|associate|coordinator|assistant)\b(?! manager)/i, "mid"], [/\b(senior|sr\.?|lead|principal|specialist)\b/i, "senior"], [/\b(manager|assistant manager|head)\b/i, "manager"], [/\b(director|vp|vice president|chief|general counsel)\b/i, "director"]];
 const RANK: Record<string, number> = { entry: 0, mid: 1, senior: 2, manager: 3, director: 4 };
 const STARTUP_SRC = /Ashby|Lever|Workable|Recruitee|Breezy|Personio|Himalayas|Jobicy|Remotive|Remote OK/i;
 
-/** Eligibility + score + human reasons. Returns null when the job must be hidden (exclusion or not eligible). */
-export function scoreJob(j: FoundJob, p: SearchProfile, terms: string[], today = new Date()): Hit | null {
-  const text = `${j.title} ${j.description}`; const loc = `${j.location} ${j.workMode}`;
-  const ex = p.exclusions.find((x) => new RegExp(`\\b${x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
-  if (ex) return null;
-  const reasons: string[] = []; const flags: string[] = []; let s = 0;
-  // Title (40)
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Phrase -> word-bounded, case-insensitive regex (works for "J.D." and "B.Tech" too). */
+const phraseRe = (x: string) => new RegExp(`(^|[^a-z0-9])${esc(x.trim())}(?![a-z0-9])`, "i");
+const COUNTRY: Record<string, RegExp> = { IN: /india/i, US: /united states|\bu\.?s\.?a?\b|america/i, GB: /united kingdom|\buk\b|britain/i, CA: /canada/i, AU: /australia/i, DE: /germany/i, SG: /singapore/i, AE: /emirates|\buae\b|dubai/i, IE: /ireland/i, NL: /netherlands/i };
+const AUTH = /(?:must|need to|needs to|required to|should)\s+(?:be\s+|have\s+)?(?:legally\s+)?(?:authori[sz]ed|eligible|permitted|the right)\s+to\s+work\s+in\s+(?:the\s+)?([a-z .]{2,40})/i;
+const NO_SPONSOR = /\b(?:u\.?s\.? citizens? only|green card|w-?2 only|(?:no|without|unable to (?:provide|offer)|not (?:able to )?(?:provide|offer)) (?:visa )?sponsorship|security clearance)\b/i;
+const REQ = /requir|must|mandatory|essential|need|qualif|minimum|eligib|should (have|be|hold)|only/i;
+const CLOSED = /no longer (accepting|available|open)|position (has been )?(filled|closed)|job (is )?(closed|expired)|this job has expired|posting (is )?closed/i;
+
+export type Verdict = Hit | { drop: string };
+/** Hard gates first (each drop says why), then score + reasons. Generic: everything comes from the profile. */
+export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today = new Date()): Verdict {
+  const text = `${j.title} ${j.description}`; const desc = j.description || ""; const loc = `${j.location} ${j.workMode}`;
+  const drop = (why: string) => ({ drop: why });
+  // Gate: title must be one of the target roles
   const tl = matchTitle(j.title);
   const exact = p.titles.find((t) => tl.includes(norm(t))), syn = p.synonyms.find((t) => tl.includes(norm(t)));
-  if (exact) { s += 40; reasons.push(`Title matches "${exact}"`); } else if (syn) { s += 32; reasons.push(`Title matches synonym "${syn}"`); }
-  else if (termHit(j.title, terms)) { s += 24; reasons.push("Title is a close variant of your target roles"); } else return null;
-  // Skills (20)
-  const skills = p.skills.filter((k) => new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
-  if (skills.length) { s += Math.min(20, skills.length * 4); reasons.push(`Skills: ${skills.slice(0, 5).join(", ")}`); }
-  // Seniority (15)
+  if (!exact && !syn && !termHit(j.title, terms)) return drop("Title is not one of your target roles");
+  // Gate: exclusions + learned rules (negative phrases, ambiguous-term context checks)
+  const ex = p.exclusions.find((x) => phraseRe(x).test(text)); if (ex) return drop(`Mentions "${ex}" (your exclusions)`);
+  const flags: string[] = []; const reasons: string[] = []; let s = 0;
+  for (const r of p.rules) {
+    if (!phraseRe(r.phrase).test(text)) continue;
+    if (r.kind === "drop") return drop(r.note || `Mentions "${r.phrase}"`);
+    if (r.kind === "needs") { const ctx = (r.context || "").split(",").map((c) => c.trim()).filter(Boolean); if (ctx.length && !ctx.some((c) => new RegExp(esc(c), "i").test(desc))) return drop(r.note || `"${r.phrase}" without ${ctx.join("/")} context`); }
+    if (r.kind === "penalty") { s -= 10; flags.push(r.note || `Mentions "${r.phrase}"`); }
+  }
+  // Gate: requires a licence / degree / document you lack
+  for (const l of p.lacks) {
+    const m = phraseRe(l).exec(text); if (!m) continue;
+    const at = m.index; const win = text.slice(Math.max(0, at - 120), at + l.length + 40);
+    if (phraseRe(l).test(j.title) || REQ.test(win)) return drop(`Requires ${l} (you don't have it)`);
+    flags.push(`Mentions ${l}`);
+  }
+  // Gate: seniority
   const lvl = LVL.filter(([re]) => re.test(j.title)).map(([, l]) => l).pop();
-  if (p.seniority && lvl) { const d = RANK[lvl] - RANK[p.seniority]; if (d === 0) { s += 15; reasons.push(`Level fits (${lvl})`); } else if (Math.abs(d) === 1) s += 8; else { s -= 10; flags.push(d < 0 ? "Below your level" : "Above your level"); } }
+  const d = p.seniority && lvl ? RANK[lvl] - RANK[p.seniority] : 0;
+  if (d <= -2) return drop(`Below your level (${lvl})`);
+  // Gate: location / work authorisation
+  const myPlaces = p.countries.map((c) => COUNTRY[c]).filter(Boolean);
+  const placeOk = (t: string) => !p.countries.length || myPlaces.some((re) => re.test(t)) || /anywhere|worldwide|global/i.test(t) || (p.countries.includes("IN") && IN_PLACE.test(t));
+  const auth = AUTH.exec(desc);
+  const sponsor = p.needsVisa && /visa sponsor|sponsorship (is )?(available|provided|offered)|we (will )?sponsor|relocation (support|assistance|package)/i.test(desc) && !NO_SPONSOR.test(desc);
+  if (auth && !placeOk(auth[1]) && !sponsor) return drop(`Needs work authorisation in ${auth[1].trim().split(/\s+/).slice(0, 3).join(" ")}`);
+  const remote = /remote|anywhere|worldwide|telecommute|work from home/i.test(loc) || j.workMode === "remote";
+  const local = p.locations.some((c) => new RegExp(`\\b${esc(c)}\\b`, "i").test(loc));
+  const restricted = (j.locationRestrictions || []) as string[];
+  const placeText = j.location.replace(/remote|telecommute|work from home|hybrid|on-?site|\(|\)|,|-/gi, " ").trim();
+  const inOk = restricted.length ? restricted.some((r) => placeOk(r) || /asia|apac/i.test(r)) : !placeText || placeOk(j.location);
+  if (NO_SPONSOR.test(desc) && !(placeText && placeOk(placeText) && !/anywhere|worldwide|global/i.test(placeText))) return drop("Says no visa sponsorship / citizens only");
+  if (remote && p.modes.includes("remote") && inOk) { s += 15; reasons.push(`Remote, open to ${p.countries.join("/") || "you"}`); }
+  else if (remote && !inOk) return drop(`Remote only for ${(restricted.length ? restricted.join(", ") : placeText).slice(0, 60)}`);
+  else if (local && (p.modes.includes("onsite") || p.modes.includes("hybrid"))) { s += 12; reasons.push(`In your area (${p.locations.find((c) => new RegExp(`\\b${esc(c)}\\b`, "i").test(loc))})`); }
+  else if (placeText && placeOk(placeText)) { if (!p.needsRelocation && !p.modes.includes("onsite")) return drop("On-site outside your cities"); s += 5; flags.push("Relocation (outside your cities)"); }
+  else if (!j.location.trim()) flags.push("Location not stated");
+  else if (sponsor) { s += 3; flags.push("Abroad: visa sponsorship / relocation mentioned"); }
+  else return drop(`Abroad (${placeText.slice(0, 40)}) without visa sponsorship`);
+  // Gate + flag: pay floor (drop only when far below, else flag)
+  const lpa = text.match(/(\d{1,2}(?:\.\d+)?)\s*(?:-|to|–)\s*(\d{1,2}(?:\.\d+)?)\s*(?:lpa|lakhs?|l p a)/i);
+  const usd = text.match(/\$\s?(\d{2,3})[,k](?:\d{3})?\s*(?:-|to|–)\s*\$?\s?(\d{2,3})[,k]/i);
+  const payMax = lpa ? Number(lpa[2]) * 1e5 : usd ? Number(usd[2]) * 1000 * (p.currency === "INR" ? 85 : 1) : 0;
+  const floor = p.currency === "INR" || !usd ? p.salaryFloor : p.salaryFloor;
+  if (payMax && floor) { if (payMax < floor * 0.6) return drop(`Pay ${lpa ? `${lpa[1]}–${lpa[2]} LPA` : `$${usd![1]}k–$${usd![2]}k`} is far below your floor`); if (payMax < floor) { s -= 10; flags.push(`Pay ${lpa ? `${lpa[1]}–${lpa[2]} LPA` : `$${usd![1]}k–$${usd![2]}k`} is below your floor`); } else { s += 5; reasons.push("Posted pay meets your floor"); } }
+  // Score
+  if (exact) { s += 40; reasons.unshift(`Title matches "${exact}"`); } else if (syn) { s += 32; reasons.unshift(`Title matches synonym "${syn}"`); } else { s += 24; reasons.unshift("Title is a close variant of your target roles"); }
+  const skills = p.skills.filter((k) => phraseRe(k).test(text));
+  if (skills.length) { s += Math.min(20, skills.length * 4); reasons.push(`Skills: ${skills.slice(0, 5).join(", ")}`); }
+  if (p.seniority && lvl) { if (d === 0) { s += 15; reasons.push(`Level fits (${lvl})`); } else if (Math.abs(d) === 1) s += 8; else { s -= 10; flags.push("Above your level"); } }
   const yrs = Number((text.match(/(\d{1,2})\s*\+?\s*(?:-\s*\d+\s*)?years/i) || [])[1]);
   if (yrs && p.years && yrs > p.years + 3) { s -= 8; flags.push(`Asks ${yrs}+ years`); }
-  // Location / eligibility (15)
-  const remote = /remote|anywhere|worldwide|telecommute|work from home/i.test(loc) || j.workMode === "remote";
-  const local = p.locations.some((c) => new RegExp(`\\b${c}\\b`, "i").test(loc));
-  const restricted = (j.locationRestrictions || []) as string[];
-  // Remote is open to you when the restriction list / location text names your country (or Asia/APAC/worldwide), or names no place at all.
-  const placeText = j.location.replace(/remote|telecommute|work from home|hybrid|on-?site|\(|\)|,|-/gi, " ").trim();
-  const inOk = !p.countries.length || (restricted.length ? restricted.some((r) => /india|asia|apac/i.test(r)) : IN_PLACE.test(j.location) || !placeText);
-  if (remote && p.modes.includes("remote") && inOk) { s += 15; reasons.push(`Remote, open to ${p.countries.join("/") || "you"}`); }
-  else if (!remote && local && (p.modes.includes("onsite") || p.modes.includes("hybrid"))) { s += 12; reasons.push(`In your area (${p.locations.find((c) => new RegExp(`\\b${c}\\b`, "i").test(loc))})`); }
-  else if (!remote && IN_PLACE.test(loc) && p.countries.includes("IN")) { s += 5; flags.push("Relocation (outside your cities)"); }
-  else if (!j.location.trim()) { flags.push("Location not stated"); }
-  else if (p.needsVisa && VISA.test(text)) { s += 3; flags.push("Abroad: visa/relocation mentioned"); }
-  else return null; // not eligible (abroad without visa support, or remote limited to other countries)
-  // Shift (5)
   if (p.shift === "us" && /\b(us|est|pst|cst|eastern|pacific|night) ?(shift|time|hours|timezone)|overlap with (the )?us|us (clients|hours)/i.test(text)) { s += 5; reasons.push("US-shift / US hours"); }
-  // Salary floor
-  const lpa = text.match(/(\d{1,2}(?:\.\d)?)\s*(?:-|to)\s*(\d{1,2}(?:\.\d)?)\s*(?:lpa|lakhs?)/i);
-  if (lpa && p.currency === "INR" && Number(lpa[2]) * 100000 < p.salaryFloor) { s -= 15; flags.push(`Pay ${lpa[1]}–${lpa[2]} LPA is below your floor`); }
-  // Freshness (5)
   const age = j.postedAt ? (today.getTime() - Date.parse(j.postedAt)) / 864e5 : NaN;
-  if (age <= 14) { s += 5; reasons.push(`Posted ${j.postedAt}`); } else if (age > 45) { s -= 5; flags.push("Older than 45 days"); }
+  if (age <= 14) { s += 5; reasons.push(`Posted ${j.postedAt}`); } else if (age > 60) return drop(`Old posting (${j.postedAt})`); else if (age > 45) { s -= 5; flags.push("Older than 45 days"); }
   const lesserKnown = STARTUP_SRC.test(j.source) || (j as any).discovered;
   if (p.preferStartups && lesserKnown) { s += 3; reasons.push("Lesser-known / startup board"); }
   return { ...j, score: Math.max(0, Math.min(100, s)), reasons, flags, lesserKnown };
 }
+/** Back-compat: the hit, or null when hidden. */
+export function scoreJob(j: FoundJob, p: SearchProfile, terms: string[], today = new Date()): Hit | null { const v = judgeJob(j, p, terms, today); return "drop" in v ? null : v; }
 
-export interface FinderOut { jobs: Hit[]; terms: string[]; sources: Record<string, number>; boards: string[]; steps: string[]; warnings: string[] }
+/** Gate: the posting is still live (re-fetch; drop 404/410 or "no longer accepting"). Unreachable pages are kept with a flag. */
+export async function checkLive(url: string, ms = 6000): Promise<"live" | "closed" | "unknown"> {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctl.signal, redirect: "follow", headers: { "user-agent": UA["user-agent"], accept: "text/html" } });
+    if (r.status === 404 || r.status === 410) return "closed"; if (!r.ok) return "unknown";
+    return CLOSED.test((await r.text()).slice(0, 200000)) ? "closed" : "live"; }
+  catch { return "unknown"; } finally { clearTimeout(t); }
+}
+
+export interface Dropped { title: string; company: string; url: string; source: string; reason: string }
+export interface FinderOut { dropped: Dropped[]; jobs: Hit[]; terms: string[]; sources: Record<string, number>; boards: string[]; steps: string[]; warnings: string[] }
 
 export async function findJobs(raw: any): Promise<FinderOut> {
   const p = cleanSearchProfile(raw);
@@ -160,16 +204,22 @@ export async function findJobs(raw: any): Promise<FinderOut> {
     return list.filter((x) => termHit(x.title || "", terms)).slice(0, 15).map((x) => mk({ id: `b:${x.detail_url || x.apply_url}`, title: x.title, company: b.company, url: x.apply_url || x.detail_url,
       source: `${b.src} board`, location: x.location || (x.remote ? "Remote" : ""), workMode: x.remote ? "remote" : "", postedAt: String(x.posted_date || "").slice(0, 10), description: strip(x.raw?.content || x.raw?.descriptionPlain || "").slice(0, 3000), discovered: true } as any));
   }))).flat();
-  const seen = new Set<string>(); const hits: Hit[] = [];
+  const seen = new Set<string>(); const hits: Hit[] = []; const dropped: Dropped[] = [];
+  const dropIt = (j: FoundJob, reason: string) => dropped.push({ title: j.title, company: j.company, url: j.url, source: j.source, reason });
   for (const j of [...boardJobs, ...pool]) {
     const k = `${norm(j.title)}|${norm(j.company)}`; if (!j.url || seen.has(k)) continue; seen.add(k);
-    const h = scoreJob(j, p, terms); if (h) hits.push(h);
+    const v = judgeJob(j, p, terms);
+    if ("drop" in v) { if (v.drop !== "Title is not one of your target roles") dropIt(j, v.drop); } else hits.push(v);
   }
   hits.sort((a, b) => b.score - a.score);
+  // Live check on the top aggregator results (company-board results were just read live).
+  const live = await Promise.all(hits.slice(0, 25).map((h) => (h as any).discovered ? "live" : checkLive(h.url)));
+  live.forEach((st, i) => { if (st === "unknown") hits[i].flags.push("Could not re-check that the posting is live"); });
+  for (let i = live.length - 1; i >= 0; i--) if (live[i] === "closed") { dropIt(hits[i], "Posting is closed or removed"); hits.splice(i, 1); }
   const sources: Record<string, number> = {}; for (const h of hits) sources[h.source] = (sources[h.source] || 0) + 1;
-  return { jobs: hits.slice(0, 80), terms, sources, boards: boards.map((b) => `${b.src}: ${b.company}`), warnings: warnings.slice(0, 8), steps: [
+  return { dropped: dropped.slice(0, 150), jobs: hits.slice(0, 80), terms, sources, boards: boards.map((b) => `${b.src}: ${b.company}`), warnings: warnings.slice(0, 8), steps: [
     `Expanded ${p.titles.length} titles + ${p.synonyms.length} synonyms into ${terms.length} search terms.`,
     `Searched ${remoteOk ? "Workable, Himalayas, Jobicy, Remotive, " : ""}FreeHire, Remote OK and the company-career-site snapshot (Workday, Greenhouse, Lever, Ashby, SmartRecruiters…): ${pool.length} postings.`,
     `Discovered ${boards.length} company job boards from those results and read them live: ${boardJobs.length} matching roles.`,
-    `Kept ${hits.length} after eligibility, exclusions and de-duplication; ranked by title, skills, level, location, shift, pay and freshness.`] };
+    `Kept ${hits.length}; hid ${dropped.length} relevant-looking jobs that failed a gate (location / work authorisation, licence or degree, level, pay, learned rules, closed posting). Ranked by title, skills, level, location, shift, pay and freshness.`] };
 }
