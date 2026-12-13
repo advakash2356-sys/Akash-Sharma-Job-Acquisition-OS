@@ -9,12 +9,13 @@ import type { Cat, Profile } from '../lib/govJobs';
 import { classify } from '../lib/onestop/category';
 import { ageOn, matchResume, resumeFacts } from '../lib/gov/resumeMatch';
 import { readOfferFile } from '../lib/docText';
+import { PinnedPortals, UnverifiedList } from './GovPortals';
 /** t345u: split age-capped cadre exams from all-age lateral / consultant / Young Professional roles. */
 export const govTrack = (p: { title: string; org: string; employmentType?: string }) => (p.employmentType && /contractual|deputation|fellowship/.test(p.employmentType)) || classify({ title: p.title, company: p.org, gov: true }) === 'gov-lateral' ? 'lateral' : 'cadre';
 
 /** Live government job POSTINGS (not just exams): last date, state, pay, vacancies, official notice. Akash Sync Agent. */
 export interface GovPosting { id: string; title: string; org: string; state: string; location: string; lastDate: string; startDate?: string; pay: string; vacancies: string; eligibility: string; noticeUrl: string; official: boolean; applyUrl?: string; postedAt: string; source: string; lesserKnown: boolean; verifiedAt: string; level?: string; employmentType?: string; trust?: string; maxAge?: number; minAge?: number; eduTags?: string[] }
-interface Feed { postings: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[] }
+interface Feed { postings: GovPosting[]; unverified?: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[] }
 const daysLeft = (d: string) => Math.ceil((Date.parse(d) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5);
 const fmt = (d: string) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 
@@ -105,6 +106,7 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
       {hidden > 0 && <p className="text-xs text-muted-foreground" data-testid="gp-hidden">{hidden} posts far below your qualification (peon, MTS, clerk, driver, Group C/D clerical) are hidden. Tick "Show all levels" in advanced search to see them.</p>}
       <p className="text-xs text-muted-foreground" data-testid="gp-elig-help"><b>About the labels:</b> they use your <b>profession</b> (professional degree), <b>education</b>, <b>date of birth</b>, <b>category</b> (and PwBD), <b>state</b> and <b>years of experience</b> from "Your details" below, saved only in this browser. <b>Strong match</b> = a post in your profession that nothing in the notice rules you out of. <b>Eligible</b> = the notice states both an age limit and a qualification and you meet them (standard OBC +3, SC/ST +5, PwBD +10 years). <b>Check notice</b> = something is missing from the notice text or you may not meet it; the reason is shown. Best match ranks by profession, then level fit, eligibility, pay, your state and days left. It is a hint, not legal advice.</p>
       {err && <p className="text-sm text-danger" role="alert">{err}</p>}
+      <PinnedPortals />
       {feed && <p className="text-xs text-muted-foreground" data-testid="gov-postings-meta">{list.length} of {feed.postings.length} open postings · checked {new Date(feed.checkedAt).toLocaleString('en-IN')} · sources: {feed.sources.join('; ')}{feed.warnings.length ? ` · some sources unavailable: ${feed.warnings.join('; ')}` : ''}</p>}
       {!feed && !err && <div className="h-40 animate-pulse rounded-lg bg-muted" aria-label="Loading postings" />}
       <ul className="grid gap-3">{list.slice(0, 120).map((p) => { const left = daysLeft(p.lastDate); return (
@@ -125,6 +127,7 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
             {p.applyUrl && <a className="text-primary underline" href={p.applyUrl} target="_blank" rel="noopener noreferrer">Apply link</a>}
             <span className="text-xs text-muted-foreground">via {p.source} · last verified {fmt(p.verifiedAt)}</span></div>
         </li>); })}</ul>
+      {feed?.unverified && <UnverifiedList items={feed.unverified} />}
       {feed && !list.length && <p className="text-sm text-muted-foreground" data-testid="gp-empty"><b>No open government posts match your profile and filters right now.</b> We never make up posts, so this list stays empty until an official notice is open. Government bodies release notices in waves (often on Fridays and Saturdays with Employment News). Try clearing your keyword filter, turning off "Lesser-known only", or checking your category's age relaxation.</p>}
     </Card>
   );

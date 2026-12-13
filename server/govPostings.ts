@@ -1,5 +1,5 @@
 import { CURATED_CHECKED, curatedPostings } from "./govCurated.js";
-import { healthAll, officialIngest, type SourceReport } from "./govIngest.js";
+import { healthAll, officialIngest, searchIndexDiscovery, type SourceReport } from "./govIngest.js";
 /**
  * Government job POSTINGS feed (public, read-only). Akash Sync Agent.
  * Sources, read on the server only (the browser talks to our own /api/gov/postings, so CSP gains no new origin):
@@ -66,7 +66,7 @@ export function enrich(p: GovPosting, text: string): GovPosting | null {
   const tr = inDomain(p.noticeUrl).tier;
   return { ...p, level: levelOf(`${p.org} ${p.title}`), employmentType: empTypeOf(all), trust: tr, official: p.official && tr !== "UNTRUSTED", ...agesOf(all), eduTags: eduTagsOf(`${p.title} ${p.eligibility} ${text}`) };
 }
-export interface GovFeed { postings: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[]; report?: SourceReport[]; stats?: { beforeHiding: number; verifiedOfficialBefore: number; shown: number; verifiedOfficial: number; verifiedOfficialPct: number; aggregatorHidden: number; dead: number; encodedAmp: number } }
+export interface GovFeed { postings: GovPosting[]; /** Aggregator-only notices with no official link found; shown collapsed, marked unverified. */ unverified?: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[]; report?: SourceReport[]; stats?: { beforeHiding: number; verifiedOfficialBefore: number; shown: number; verifiedOfficial: number; verifiedOfficialPct: number; aggregatorHidden: number; dead: number; encodedAmp: number } }
 
 export const STATES = ["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Andaman and Nicobar","Chandigarh","Dadra and Nagar Haveli","Daman and Diu","Delhi","Jammu and Kashmir","Ladakh","Lakshadweep","Puducherry"];
 const STATE_HINT: [RegExp, string][] = [
@@ -152,11 +152,15 @@ async function get(url: string, accept: string) {
 /** Aggregator items: open each page and take the official portal link (.gov.in / .nic.in / s3waas) it cites, so the card links to the
  *  official notice instead of the aggregator. Location falls back to the state. Bounded: 30 pages, 6 s each, in parallel. */
 export async function resolveOfficial(list: GovPosting[], fetchText = async (u: string) => (await get(u, "text/html")).text()) {
-  await Promise.allSettled(list.filter((p) => !p.official).slice(0, 30).map(async (p) => {
+  await Promise.allSettled(list.filter((p) => !p.official).slice(0, 60).map(async (p) => {
     const html = await fetchText(p.noticeUrl);
-    const links = (html.match(/https?:\/\/[a-z0-9.-]+\.(?:gov|nic)\.in(?:\/[^"'<>\s]*)?/gi) || []).filter((u) => !/india\.gov\.in\/?$|digitalindia|mygov/i.test(u));
-    const best = links.find((u) => /\.pdf|notif|advert|recruit|career|vacanc/i.test(u)) || links[0];
-    if (best) { p.noticeUrl = best; p.official = true; }
+    // Every outbound link on the aggregator page that lands on an official domain (.gov.in/.nic.in/.ac.in/.res.in/.edu.in or the PSU whitelist).
+    const links = [...new Set((html.match(/https?:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:\/[^"'<>\s]*)?/gi) || []).map((u) => cleanUrl(u)))].filter((u) => inDomain(u).trusted && !/india\.gov\.in\/?$|digitalindia|mygov|\.(?:png|jpe?g|svg|css|js)(?:\?|$)/i.test(u));
+    // Match on advertisement number when the page states one.
+    const advt = (strip(html).match(/(?:advt\.?|advertisement|notification)\s*no\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\/\-.]{2,30})/i) || [])[1];
+    const key = advt ? advt.replace(/[^a-z0-9]/gi, "").toLowerCase() : "";
+    const best = (key.length >= 4 && links.find((u) => u.replace(/[^a-z0-9]/gi, "").toLowerCase().includes(key))) || links.find((u) => /\.pdf/i.test(u)) || links.find((u) => /notif|advert|recruit|career|vacanc/i.test(u)) || links[0];
+    if (best) { p.aggregatorUrl = p.noticeUrl; p.noticeUrl = best; p.official = true; }
   }));
   for (const p of list) if (!p.location && p.state) p.location = p.state;
   return list;
@@ -167,6 +171,7 @@ export async function govPostings(now = Date.now(), force = false): Promise<GovF
   const today = new Date(now).toISOString().slice(0, 10); const warnings: string[] = []; const out: GovPosting[] = []; const sources: string[] = [];
   const qs = ["Recruitment 2026", "Last Date", "Apply Online notification", "Vacancy", "Posts", "Notification"];
   const fh = await Promise.allSettled(qs.map((q) => get(`${FH}?${new URLSearchParams({ q, source: "telegram", countries: "IN", sort: "posted_at", limit: "100" })}`, "application/json").then((r) => r.json())));
+  const siP = searchIndexDiscovery(today).catch((e: any) => ({ postings: [] as GovPosting[], report: { id: "searchindex", name: "Search index", status: "skipped" as const, found: 0, reason: String(e?.message || e) } as SourceReport }));
   const offP = officialIngest(today).catch((e: any) => ({ postings: [] as GovPosting[], report: [{ id: "official", name: "Official sources", status: "skipped" as const, found: 0, reason: String(e?.message || e) }] }));
   let fhOk = false;
   fh.forEach((r, i) => { if (r.status === "rejected") { warnings.push(`FreeHire "${qs[i]}": ${r.reason?.message}`); return; } fhOk = true; for (const raw of (r.value as any)?.data || []) { const p = fromFreeHire(raw, today); const e = p && enrich(p, strip(String(raw?.description || ""))); if (e) out.push(e); } });
@@ -178,7 +183,8 @@ export async function govPostings(now = Date.now(), force = false): Promise<GovF
     sources.push(`SarkariMap public RSS (aggregator; official .gov.in/.nic.in notice resolved for ${rss.filter((p) => p.official).length} of ${rss.length})`);
   } catch (e: any) { warnings.push(`SarkariMap RSS: ${e.message}`); }
   try { const r = await get(GOV_SNAPSHOT_URL, "application/json"); const j: any = await r.json(); const snap = fromSnapshot(j, today); for (const p of snap) { const e = enrich(p, p.title); if (e) out.push(e); } sources.push(`Official sources, 12-hour ingest (${(j.sources || []).filter((s: any) => s.status === "ingested" && s.found > 0).map((s: any) => s.name).join(", ")}; checked ${String(j.at || "").slice(0, 16)} UTC)`); } catch (e: any) { warnings.push(`Official-source snapshot: ${e.message}`); }
-  const off = await offP; for (const p of off.postings) { const e = enrich(p, p.eligibility); if (e) out.push(e); }
+  const si = await siP; for (const p of si.postings) { const e = enrich(p, p.title); if (e) out.push(e); }
+  const off: { postings: GovPosting[]; report: SourceReport[] } = await offP; off.report.push(si.report); for (const p of off.postings) { const e = enrich(p, p.eligibility); if (e) out.push(e); }
   { const ok = off.report.filter((s) => s.status === "ingested" && s.found > 0).map((s) => `${s.name} (${s.found})`); if (ok.length) sources.push(`Official sites read from Mumbai: ${ok.join(", ")}`); }
   { const cur = curatedPostings(today); for (const p of cur) { const e = enrich(p, p.eligibility); if (e) out.push(e); } if (cur.length) sources.push(`JAOS curated lesser-known official notices (checked ${CURATED_CHECKED})`); }
   for (const p of out) { p.title = cleanTitle(p.title); p.noticeUrl = cleanUrl(p.noticeUrl); if (p.applyUrl) p.applyUrl = cleanUrl(p.applyUrl); }
@@ -190,8 +196,10 @@ export async function govPostings(now = Date.now(), force = false): Promise<GovF
   const postings = kept.filter((p) => p.official).sort((a, b) => Number(isVer(b)) - Number(isVer(a)) || a.lastDate.localeCompare(b.lastDate)).slice(0, 300);
   const ver = postings.filter(isVer).length;
   const stats = { beforeHiding: kept.length, verifiedOfficialBefore: kept.filter(isVer).length, shown: postings.length, verifiedOfficial: ver, verifiedOfficialPct: postings.length ? Math.round((ver / postings.length) * 1000) / 10 : 0, aggregatorHidden: kept.length - postings.length, dead, encodedAmp: postings.filter((p) => /&amp;|&#38;/i.test(p.noticeUrl)).length };
-  if (stats.aggregatorHidden) warnings.push(`${stats.aggregatorHidden} aggregator-only notices hidden (no official link found)`);
-  const res = { postings, checkedAt: new Date(now).toISOString(), warnings, sources, report: off.report, stats };
+  // Not hidden any more: aggregator-only notices go to a separate, collapsed "Unverified" list with a search-the-official-site link.
+  const unverified = kept.filter((p) => !p.official).sort((a, b) => a.lastDate.localeCompare(b.lastDate)).slice(0, 100);
+  if (unverified.length) warnings.push(`${unverified.length} aggregator-only notices listed separately as unverified (no official link found yet)`);
+  const res = { postings, unverified, checkedAt: new Date(now).toISOString(), warnings, sources, report: off.report, stats };
   if (postings.length || !cache) cache = { at: now, out: res };
   return res;
 }

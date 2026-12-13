@@ -17,7 +17,7 @@ export const UA_GOV = "JAOS-gov-ingest/1.0 (+https://akash-sharma-job-acquisitio
 export interface SourceReport { id: string; name: string; status: "ingested" | "skipped"; found: number; reason: string }
 export async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const x = items[i++]; try { await fn(x); } catch { /* recorded by fn */ } } })); }
 
-async function page(url: string, ms = 12000): Promise<{ ok: boolean; body: string; why: string }> {
+export async function page(url: string, ms = 12000): Promise<{ ok: boolean; body: string; why: string }> {
   try { const rb = await allowed(url); if (!rb.ok) return { ok: false, body: "", why: rb.why }; const r = await fetchText(url, ms); return r.status === 200 ? { ok: true, body: r.body, why: "" } : { ok: false, body: "", why: "HTTP " + r.status + " (not bypassed)" }; }
   catch (e: any) { return { ok: false, body: "", why: e?.name === "TimeoutError" ? "no answer within " + ms / 1000 + " s" : "network error: " + String(e?.cause?.code || e?.message || e) }; }
 }
@@ -54,4 +54,39 @@ export async function healthAll<T extends { noticeUrl: string; linkHealth?: stri
   await pool(urls, 16, async (u) => { h.set(u, (await checkHealth(u, UA_GOV)).state); });
   for (const p of list) p.linkHealth = h.get(p.noticeUrl) || "unknown";
   const kept = list.filter((p) => p.linkHealth !== "dead"); return { kept, dead: list.length - kept.length };
+}
+
+
+/** Search-index discovery (t488u follow-up): Bing News RSS (robots.txt allows /news/search; Google News RSS is disallowed by its
+ *  robots.txt, so it is not used). Only items whose real link lands on an official domain are kept, marked "official URL, found via
+ *  search index". News-site links are dropped. Akash Sync Agent. */
+export const SEARCH_QUERIES: { org: string; q: string }[] = [
+  { org: "Union Public Service Commission", q: "site:upsc.gov.in recruitment advertisement" },
+  { org: "Union Public Service Commission", q: "site:upsconline.gov.in vacancy" },
+  { org: "Department of Legal Affairs", q: "site:legalaffairs.gov.in vacancy" },
+  { org: "Ministry of Law and Justice", q: "site:lawmin.gov.in vacancy recruitment" },
+];
+export function unwrapSearchLink(u: string): string {
+  try { const x = new URL(u.replace(/&amp;/g, "&")); const inner = x.searchParams.get("url"); return inner ? decodeURIComponent(inner) : x.href; } catch { return u; }
+}
+export function fromSearchRss(xml: string, org: string, today: string): { found: number; postings: GovPosting[] } {
+  const items = [...String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1]); const postings: GovPosting[] = []; let found = 0;
+  for (const it of items) {
+    const title = cleanTitle(((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || "").replace(/<!\[CDATA\[|\]\]>/g, ""));
+    const link = unwrapSearchLink(((it.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || "").trim());
+    if (!title || !inDomain(link).trusted) continue; found++;
+    const last = datesIn(title + " " + ((it.match(/<description>([\s\S]*?)<\/description>/) || [])[1] || "")).filter((d) => d >= today).sort().pop();
+    if (!last || !isJobNotice(title)) continue;
+    postings.push({ id: "si:" + link, title, org, state: "All India", location: "All India", lastDate: last, pay: "", vacancies: "", eligibility: "", noticeUrl: link, official: true, postedAt: today, source: "official URL, found via search index (Bing News RSS)", lesserKnown: false, verifiedAt: today } as GovPosting);
+  }
+  return { found, postings };
+}
+export async function searchIndexDiscovery(today: string): Promise<{ postings: GovPosting[]; report: SourceReport }> {
+  const all: GovPosting[] = []; let found = 0; const why: string[] = [];
+  await Promise.all(SEARCH_QUERIES.map(async (s) => {
+    const r = await page("https://www.bing.com/news/search?q=" + encodeURIComponent(s.q) + "&format=rss", 8000);
+    if (!r.ok) { why.push(s.q + ": " + r.why); return; } const x = fromSearchRss(r.body, s.org, today); found += x.found; all.push(...x.postings);
+  }));
+  return { postings: all, report: { id: "searchindex", name: "Search index (Bing News RSS) for UPSC / Legal Affairs / Law Ministry", status: why.length === SEARCH_QUERIES.length ? "skipped" : "ingested", found: all.length,
+    reason: found + " official-domain links in results, " + all.length + " with an open last date" + (why.length ? "; " + why.join("; ") : "") } as SourceReport };
 }
