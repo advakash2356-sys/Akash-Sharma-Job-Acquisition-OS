@@ -1,0 +1,493 @@
+{
+ "generatedAt": "2026-12-13T12:51:45.483Z",
+ "firstRun": false,
+ "companies": 42,
+ "perConnector": {
+  "greenhouse": {
+   "companies": 26,
+   "companiesOk": 26,
+   "jobsFetched": 5125,
+   "jobsKept": 769,
+   "errors": 0
+  },
+  "lever": {
+   "companies": 5,
+   "companiesOk": 5,
+   "jobsFetched": 132,
+   "jobsKept": 113,
+   "errors": 0
+  },
+  "ashby": {
+   "companies": 7,
+   "companiesOk": 7,
+   "jobsFetched": 601,
+   "jobsKept": 405,
+   "errors": 0
+  },
+  "workday": {
+   "companies": 1,
+   "companiesOk": 1,
+   "jobsFetched": 40,
+   "jobsKept": 2,
+   "errors": 0
+  },
+  "smartrecruiters": {
+   "companies": 2,
+   "companiesOk": 2,
+   "jobsFetched": 102,
+   "jobsKept": 22,
+   "errors": 0
+  },
+  "workable": {
+   "companies": 1,
+   "companiesOk": 1,
+   "jobsFetched": 0,
+   "jobsKept": 0,
+   "errors": 0
+  }
+ },
+ "perCompany": [
+  {
+   "company": "Relativity",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 400,
+   "kept": 0,
+   "errors": [],
+   "ms": 3084
+  },
+  {
+   "company": "Everlaw",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 39,
+   "kept": 0,
+   "errors": [],
+   "ms": 1951
+  },
+  {
+   "company": "OneTrust",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 102,
+   "kept": 26,
+   "errors": [],
+   "ms": 2343
+  },
+  {
+   "company": "BigID",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 14,
+   "kept": 1,
+   "errors": [],
+   "ms": 1627
+  },
+  {
+   "company": "Osano",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 12,
+   "kept": 10,
+   "errors": [],
+   "ms": 1590
+  },
+  {
+   "company": "Ketch",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 11,
+   "kept": 3,
+   "errors": [],
+   "ms": 1916
+  },
+  {
+   "company": "DataGrail",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 5,
+   "kept": 0,
+   "errors": [],
+   "ms": 435
+  },
+  {
+   "company": "Rocket Lawyer",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 9,
+   "kept": 0,
+   "errors": [],
+   "ms": 515
+  },
+  {
+   "company": "Conga",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 47,
+   "kept": 6,
+   "errors": [],
+   "ms": 971
+  },
+  {
+   "company": "Zuora",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 47,
+   "kept": 8,
+   "errors": [],
+   "ms": 667
+  },
+  {
+   "company": "Druva",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 18,
+   "kept": 5,
+   "errors": [],
+   "ms": 539
+  },
+  {
+   "company": "InMobi",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 68,
+   "kept": 40,
+   "errors": [],
+   "ms": 1018
+  },
+  {
+   "company": "Groww",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 11,
+   "kept": 11,
+   "errors": [],
+   "ms": 407
+  },
+  {
+   "company": "HackerRank",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 30,
+   "kept": 21,
+   "errors": [],
+   "ms": 565
+  },
+  {
+   "company": "Observe.AI",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 8,
+   "kept": 4,
+   "errors": [],
+   "ms": 440
+  },
+  {
+   "company": "Okta",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 342,
+   "kept": 111,
+   "errors": [],
+   "ms": 838
+  },
+  {
+   "company": "Stripe",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 732,
+   "kept": 74,
+   "errors": [],
+   "ms": 1467
+  },
+  {
+   "company": "Coinbase",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 245,
+   "kept": 9,
+   "errors": [],
+   "ms": 655
+  },
+  {
+   "company": "GitLab",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 229,
+   "kept": 31,
+   "errors": [],
+   "ms": 1045
+  },
+  {
+   "company": "MongoDB",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 450,
+   "kept": 86,
+   "errors": [],
+   "ms": 1506
+  },
+  {
+   "company": "Elastic",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 347,
+   "kept": 15,
+   "errors": [],
+   "ms": 1367
+  },
+  {
+   "company": "Zscaler",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 348,
+   "kept": 92,
+   "errors": [],
+   "ms": 645
+  },
+  {
+   "company": "Cloudflare",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 551,
+   "kept": 83,
+   "errors": [],
+   "ms": 1276
+  },
+  {
+   "company": "Twilio",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 111,
+   "kept": 15,
+   "errors": [],
+   "ms": 579
+  },
+  {
+   "company": "Databricks",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 802,
+   "kept": 115,
+   "errors": [],
+   "ms": 1017
+  },
+  {
+   "company": "Figma",
+   "ats": "greenhouse",
+   "status": 200,
+   "fetched": 147,
+   "kept": 3,
+   "errors": [],
+   "ms": 669
+  },
+  {
+   "company": "Agiloft",
+   "ats": "lever",
+   "status": 200,
+   "fetched": 14,
+   "kept": 0,
+   "errors": [],
+   "ms": 1647
+  },
+  {
+   "company": "CRED",
+   "ats": "lever",
+   "status": 200,
+   "fetched": 6,
+   "kept": 5,
+   "errors": [],
+   "ms": 1750
+  },
+  {
+   "company": "Meesho",
+   "ats": "lever",
+   "status": 200,
+   "fetched": 62,
+   "kept": 61,
+   "errors": [],
+   "ms": 2078
+  },
+  {
+   "company": "Zeta",
+   "ats": "lever",
+   "status": 200,
+   "fetched": 33,
+   "kept": 31,
+   "errors": [],
+   "ms": 2034
+  },
+  {
+   "company": "Mindtickle",
+   "ats": "lever",
+   "status": 200,
+   "fetched": 17,
+   "kept": 16,
+   "errors": [],
+   "ms": 2336
+  },
+  {
+   "company": "Ironclad",
+   "ats": "ashby",
+   "status": 200,
+   "fetched": 25,
+   "kept": 22,
+   "errors": [],
+   "ms": 51
+  },
+  {
+   "company": "SpotDraft",
+   "ats": "ashby",
+   "status": 200,
+   "fetched": 11,
+   "kept": 9,
+   "errors": [],
+   "ms": 47
+  },
+  {
+   "company": "Juro",
+   "ats": "ashby",
+   "status": 200,
+   "fetched": 2,
+   "kept": 0,
+   "errors": [],
+   "ms": 13
+  },
+  {
+   "company": "Harvey",
+   "ats": "ashby",
+   "status": 200,
+   "fetched": 337,
+   "kept": 271,
+   "errors": [],
+   "ms": 65
+  },
+  {
+   "company": "Vanta",
+   "ats": "ashby",
+   "status": 200,
+   "fetched": 49,
+   "kept": 27,
+   "errors": [],
+   "ms": 34
+  },
+  {
+   "company": "Drata",
+   "ats": "ashby",
+   "status": 200,
+   "fetched": 5,
+   "kept": 2,
+   "errors": [],
+   "ms": 14
+  },
+  {
+   "company": "Notion",
+   "ats": "ashby",
+   "status": 200,
+   "fetched": 172,
+   "kept": 74,
+   "errors": [],
+   "ms": 63
+  },
+  {
+   "company": "Salesforce",
+   "ats": "workday",
+   "status": 200,
+   "fetched": 40,
+   "kept": 2,
+   "errors": [],
+   "ms": 2582
+  },
+  {
+   "company": "Freshworks",
+   "ats": "smartrecruiters",
+   "status": 200,
+   "fetched": 100,
+   "kept": 22,
+   "errors": [],
+   "ms": 208
+  },
+  {
+   "company": "ServiceNow",
+   "ats": "smartrecruiters",
+   "status": 200,
+   "fetched": 2,
+   "kept": 0,
+   "errors": [],
+   "ms": 165
+  },
+  {
+   "company": "Juro (Workable check)",
+   "ats": "workable",
+   "status": 200,
+   "fetched": 0,
+   "kept": 0,
+   "errors": [],
+   "ms": 56
+  }
+ ],
+ "kept": 1311,
+ "removedThisRun": 0,
+ "excluded": {
+  "On-site outside India": 3799,
+  "Remote but limited to USA": 234,
+  "Remote but limited to United States": 132,
+  "Remote but limited to United Kingdom": 26,
+  "Remote but limited to Germany": 23,
+  "Remote but limited to Canada": 70,
+  "Remote but limited to Switzerland": 4,
+  "Remote but limited to UK": 24,
+  "Remote but limited to US": 146,
+  "Remote but limited to Mexico": 11,
+  "Remote but limited to Sweden": 4,
+  "Remote but limited to a US state": 1,
+  "Remote but limited to Australia": 16,
+  "Remote but limited to Singapore": 35,
+  "Remote but limited to Ireland": 18,
+  "Remote but limited to Brazil": 17,
+  "Remote but limited to UAE": 4,
+  "Remote but limited to Argentina": 1,
+  "Remote but limited to Israel": 6,
+  "Remote but limited to Poland": 9,
+  "Remote but limited to North America": 2,
+  "Remote but limited to Japan": 30,
+  "Remote but limited to France": 7,
+  "Remote but limited to Korea": 13,
+  "Remote but limited to Netherlands": 7,
+  "Remote but limited to Austria": 3,
+  "Remote but limited to Spain": 6,
+  "Remote but limited to Portugal": 2,
+  "Remote but limited to Norway": 3,
+  "Remote but limited to Hong Kong": 2,
+  "Remote but limited to Belgium": 2,
+  "Remote but limited to Italy": 2,
+  "Remote but limited to New Zealand": 1,
+  "Remote but limited to China": 2,
+  "Remote but limited to Colombia": 13,
+  "Remote but limited to Denmark": 4,
+  "Remote but limited to LATAM": 1,
+  "Remote but limited to Dubai": 4,
+  "Remote but limited to Europe": 1,
+  "Remote but limited to LatAm": 1,
+  "Remote but limited to Americas": 2,
+  "Remote but limited to Taiwan": 1
+ },
+ "gzipBytes": {
+  "india": 157994,
+  "remote": 92972,
+  "gov": 4734
+ },
+ "gov": {
+  "count": 40,
+  "stats": {
+   "beforeHiding": 43,
+   "verifiedOfficialBefore": 37,
+   "shown": 40,
+   "verifiedOfficial": 37,
+   "verifiedOfficialPct": 92.5,
+   "aggregatorHidden": 3,
+   "dead": 0,
+   "encodedAmp": 0
+  }
+ }
+}

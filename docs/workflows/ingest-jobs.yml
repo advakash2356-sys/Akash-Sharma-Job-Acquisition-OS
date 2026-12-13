@@ -1,0 +1,28 @@
+# OPTIONAL. Shards now refresh automatically from the daily Vercel crons (published to Blob); this workflow only refreshes the committed fallback shards.
+# Copy to .github/workflows/ingest-jobs.yml to turn on (the bot token cannot push workflow files).
+# Every 6 hours: reads employers' public job-board feeds (data/companies.json + data/discovered_slugs.json),
+# diffs against the committed shards and commits public/data/jobs-*.json.gz + data/ingest-report.json.
+# Vercel then redeploys from the commit, and the site reads the new shards. Free on GitHub Actions for this repo.
+name: ingest-jobs
+on:
+  schedule: [{ cron: "15 */6 * * *" }]
+  workflow_dispatch: {}
+permissions: { contents: write }
+concurrency: { group: ingest-jobs, cancel-in-progress: false }
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # --no-gov: GitHub runners are outside India and most official sites refuse them; the gov shard is refreshed from the Mumbai function instead.
+      - run: npx tsx scripts/ingest-ats.mjs --no-gov
+      - name: Commit shards if changed
+        run: |
+          git config user.name "Akash Sync Agent"
+          git config user.email "advakash2356-sys@users.noreply.github.com"
+          git add public/data/jobs-*.json.gz data/ingest-report.json
+          git diff --cached --quiet || git commit -m "data: refresh ATS job shards" && git push

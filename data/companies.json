@@ -1,0 +1,345 @@
+{
+ "_note": "Seed list for scripts/ingest-ats.mjs. Chosen for Akash's targets: legal ops, CLM, deal desk, privacy and compliance, India plus global remote. Every slug was checked live on 13 Dec 2026. Add more here or via data/discovered_slugs.json.",
+ "companies": [
+  {
+   "name": "Relativity",
+   "ats": "greenhouse",
+   "slug": "relativity",
+   "tags": [
+    "ediscovery"
+   ]
+  },
+  {
+   "name": "Everlaw",
+   "ats": "greenhouse",
+   "slug": "everlaw",
+   "tags": [
+    "ediscovery"
+   ]
+  },
+  {
+   "name": "OneTrust",
+   "ats": "greenhouse",
+   "slug": "onetrust",
+   "tags": [
+    "privacy"
+   ]
+  },
+  {
+   "name": "BigID",
+   "ats": "greenhouse",
+   "slug": "bigid",
+   "tags": [
+    "privacy"
+   ]
+  },
+  {
+   "name": "Osano",
+   "ats": "greenhouse",
+   "slug": "osano",
+   "tags": [
+    "privacy"
+   ]
+  },
+  {
+   "name": "Ketch",
+   "ats": "greenhouse",
+   "slug": "ketch",
+   "tags": [
+    "privacy"
+   ]
+  },
+  {
+   "name": "DataGrail",
+   "ats": "greenhouse",
+   "slug": "datagrail",
+   "tags": [
+    "privacy"
+   ]
+  },
+  {
+   "name": "Rocket Lawyer",
+   "ats": "greenhouse",
+   "slug": "rocketlawyer",
+   "tags": [
+    "legaltech"
+   ]
+  },
+  {
+   "name": "Conga",
+   "ats": "greenhouse",
+   "slug": "conga",
+   "tags": [
+    "clm"
+   ]
+  },
+  {
+   "name": "Zuora",
+   "ats": "greenhouse",
+   "slug": "zuora",
+   "tags": [
+    "deal-desk"
+   ]
+  },
+  {
+   "name": "Druva",
+   "ats": "greenhouse",
+   "slug": "druva",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "InMobi",
+   "ats": "greenhouse",
+   "slug": "inmobi",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "Groww",
+   "ats": "greenhouse",
+   "slug": "groww",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "HackerRank",
+   "ats": "greenhouse",
+   "slug": "hackerrank",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "Observe.AI",
+   "ats": "greenhouse",
+   "slug": "observeai",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "Okta",
+   "ats": "greenhouse",
+   "slug": "okta",
+   "tags": [
+    "compliance"
+   ]
+  },
+  {
+   "name": "Stripe",
+   "ats": "greenhouse",
+   "slug": "stripe",
+   "tags": [
+    "deal-desk"
+   ]
+  },
+  {
+   "name": "Coinbase",
+   "ats": "greenhouse",
+   "slug": "coinbase",
+   "tags": [
+    "compliance"
+   ]
+  },
+  {
+   "name": "GitLab",
+   "ats": "greenhouse",
+   "slug": "gitlab",
+   "tags": [
+    "remote"
+   ]
+  },
+  {
+   "name": "MongoDB",
+   "ats": "greenhouse",
+   "slug": "mongodb",
+   "tags": [
+    "deal-desk"
+   ]
+  },
+  {
+   "name": "Elastic",
+   "ats": "greenhouse",
+   "slug": "elastic",
+   "tags": [
+    "remote"
+   ]
+  },
+  {
+   "name": "Zscaler",
+   "ats": "greenhouse",
+   "slug": "zscaler",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "Cloudflare",
+   "ats": "greenhouse",
+   "slug": "cloudflare",
+   "tags": [
+    "privacy"
+   ]
+  },
+  {
+   "name": "Twilio",
+   "ats": "greenhouse",
+   "slug": "twilio",
+   "tags": [
+    "remote"
+   ]
+  },
+  {
+   "name": "Databricks",
+   "ats": "greenhouse",
+   "slug": "databricks",
+   "tags": [
+    "deal-desk"
+   ]
+  },
+  {
+   "name": "Figma",
+   "ats": "greenhouse",
+   "slug": "figma",
+   "tags": [
+    "legal"
+   ]
+  },
+  {
+   "name": "Agiloft",
+   "ats": "lever",
+   "slug": "agiloft",
+   "tags": [
+    "clm"
+   ]
+  },
+  {
+   "name": "CRED",
+   "ats": "lever",
+   "slug": "cred",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "Meesho",
+   "ats": "lever",
+   "slug": "meesho",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "Zeta",
+   "ats": "lever",
+   "slug": "zeta",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "Mindtickle",
+   "ats": "lever",
+   "slug": "mindtickle",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "Ironclad",
+   "ats": "ashby",
+   "slug": "ironcladhq",
+   "tags": [
+    "clm"
+   ]
+  },
+  {
+   "name": "SpotDraft",
+   "ats": "ashby",
+   "slug": "spotdraft",
+   "tags": [
+    "clm"
+   ]
+  },
+  {
+   "name": "Juro",
+   "ats": "ashby",
+   "slug": "juro",
+   "tags": [
+    "clm"
+   ]
+  },
+  {
+   "name": "Harvey",
+   "ats": "ashby",
+   "slug": "harvey",
+   "tags": [
+    "legaltech"
+   ]
+  },
+  {
+   "name": "Vanta",
+   "ats": "ashby",
+   "slug": "vanta",
+   "tags": [
+    "compliance"
+   ]
+  },
+  {
+   "name": "Drata",
+   "ats": "ashby",
+   "slug": "drata",
+   "tags": [
+    "compliance"
+   ]
+  },
+  {
+   "name": "Notion",
+   "ats": "ashby",
+   "slug": "notion",
+   "tags": [
+    "remote"
+   ]
+  },
+  {
+   "name": "Salesforce",
+   "ats": "workday",
+   "slug": "salesforce",
+   "tenant": "salesforce",
+   "wd": 12,
+   "site": "External_Career_Site",
+   "search": "legal",
+   "tags": [
+    "deal-desk"
+   ]
+  },
+  {
+   "name": "Freshworks",
+   "ats": "smartrecruiters",
+   "slug": "Freshworks",
+   "tags": [
+    "india"
+   ]
+  },
+  {
+   "name": "ServiceNow",
+   "ats": "smartrecruiters",
+   "slug": "ServiceNow",
+   "tags": [
+    "compliance"
+   ]
+  },
+  {
+   "name": "Juro (Workable check)",
+   "ats": "workable",
+   "slug": "juro",
+   "tags": [
+    "clm"
+   ]
+  }
+ ]
+}

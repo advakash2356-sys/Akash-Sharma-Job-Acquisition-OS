@@ -1,3 +1,4 @@
+import { downloadCard, shareLinks, SITE } from '../lib/shareCard';
 import { ConsentBoxes } from '../components/ConsentBoxes';
 import { useState } from 'react';
 import { ShieldAlert, Share2, Download, Trash2 } from 'lucide-react';
@@ -68,6 +69,8 @@ export default function ScamShield() {
         <div className="text-sm"><b>What to do</b><ul className="mt-1 list-disc pl-5">{r.advice.map((a) => <li key={a}>{a}</li>)}</ul></div>
         <div className="flex flex-wrap gap-2"><a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" href={waLink(shareText(r))} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Warn friends on WhatsApp</a>
           <Button variant="outline" onClick={shareCard}><Download size={15} /> Share card (image)</Button>
+          <Button variant="outline" data-testid="scam-card-wide" onClick={() => downloadCard({ size: 'wide', accent: COLORS[r.verdict], title: 'Job offer check', headline: r.verdict === 'red' ? 'Serious warning signs' : r.verdict === 'amber' ? 'Warning signs' : 'No warning signs found', lines: r.signs.slice(0, 4).map((x) => '•  ' + x.title), footer: ['Check a message free: ' + SITE.replace('https://', '') + '/scam-shield', CREDIT] }, 'job-offer-check')}><Download size={15} /> Wide card 1200×630</Button>
+          <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" data-testid="scam-linkedin" href={shareLinks(SITE + '/scam-shield', '').linkedin} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Share on LinkedIn</a>
           <Button variant="outline" onClick={() => downloadText('job-offer-check.txt', report(r))} data-testid="scam-download"><Download size={15} /> Download report</Button>
           <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" href={mailtoLink('Job offer check: ' + r.verdict, report(r))} data-testid="scam-mailto"><Mail size={15} /> Email it</a></div>
         <p className="text-xs text-muted-foreground">"Email it" opens your own email app with a short summary; nothing is sent by us. To send the full report, download it and attach the file yourself.</p>
