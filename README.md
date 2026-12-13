@@ -146,3 +146,14 @@ Credits: outscal/OpenJobs and career-ops-hq/career-ops (MIT), srbhr/Resume-Match
 - `server/govPostings.ts` merges that snapshot with FreeHire, SarkariMap and the curated list. "Official link only" hides aggregator-only links.
 - /gov-jobs "Match against my resume" uses the resume saved in this browser (or a pasted/uploaded one) and maps it to government cadres (`src/lib/gov/resumeMatch.ts`). Each card says why it matched.
 
+
+
+## Direct employer jobs (v2)
+
+- **What:** jobs read from employers' own public job boards (Greenhouse, Lever, Ashby, Workday CXS, SmartRecruiters, Workable; Darwinbox, Keka, Zoho Recruit and plain career pages through schema.org JobPosting data where robots.txt allows), plus the government feed. Seed list: data/companies.json (legal ops, CLM, deal desk, privacy, India and global remote). Extra slugs: data/discovered_slugs.json.
+- **Run:** npx tsx scripts/ingest-ats.mjs (add --no-gov to skip the government shard). Each source returns { jobs, errors, meta }; a broken feed is reported in data/ingest-report.json and never stops the run, and never causes false "removed" marks.
+- **Output:** gzip shards public/data/jobs-india.json.gz, jobs-remote.json.gz, jobs-gov.json.gz. The browser downloads and filters them locally (Jobs page, "Direct employer jobs").
+- **Eligibility:** each job is classified as India, remote-open-to-India, or excluded (for example "Remote but limited to US"), and the reason is shown on the card and counted in the report.
+- **Signals:** firstSeenAt / lastSeenAt / removedAt across runs give Hiring Velocity (0-100) and badges: Fresh (<24h, from the board's own posting date; the first run is a baseline and is never called fresh), "Direct portal, not verified elsewhere" (we do not check LinkedIn or Naukri), Team Surge (3+ roles in one department in 7 days), Stale / Ghost risk (unchanged 35+ days).
+- **Schedule (honest):** Vercel Hobby functions cannot write files into the deployed site, so the shards are committed to the repo and the build serves them. Refresh: docs/workflows/ingest-jobs.yml (every 6 hours) once Akash copies it to .github/workflows/, or a manual run. The government feed is also refreshed live by the daily Mumbai (bom1) cron on /api/gov/ingest.
+- **Add a company career page:** POST /api/gov/ats detects the job board from a pasted link and calls only that board's fixed public API host (never the pasted URL itself), 6 lookups per minute per IP, nothing stored.

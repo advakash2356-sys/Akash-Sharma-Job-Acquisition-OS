@@ -5,7 +5,8 @@ import { Button, Card, PageHeader } from '../components/ui';
 import DeleteDataButton from '../components/DeleteDataButton';
 
 const Item = ({ t, children }: { t: string; children: React.ReactNode }) => (
-  <Card><h2 className="mb-2 text-3xl">{t}</h2><div className="grid gap-2 text-sm leading-relaxed text-muted-foreground">{children}</div></Card>
+  <Card><h2 className="mb-2 text-3xl">{t}</h2><div className="grid gap-2 text-sm leading-relaxed text-muted-foreground">{children}</div><p className="mt-3 text-sm" data-testid="privacy-direct-jobs"><b>Direct employer jobs.</b> The job list is a file we publish with the site; filtering and the pre-flight check run in your browser against your resume, which stays in this browser. "Save to tracker" stores a copy of your resume text with that job in this browser only. "Add a company career page" sends only the link you paste to our server, which works out the job board and calls that board's public jobs feed; we do not store the link or the results, and the "queue" stays in this browser until you share it. Share cards are drawn on your device; the WhatsApp and LinkedIn links contain only the tool's web address.</p>
+</Card>
 );
 
 export default function Privacy() {

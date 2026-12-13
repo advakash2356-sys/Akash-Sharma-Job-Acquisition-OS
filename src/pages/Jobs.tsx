@@ -16,6 +16,7 @@ import { todayStr } from '../lib/insights';
 import { daysLeftLabel, findDuplicate, parseNotice } from '../lib/merged';
 import { CATEGORY_LABEL, CATEGORY_ORDER, visaHint, type Category } from '../lib/onestop/category';
 import PortalLinks from '../components/PortalLinks';
+import DirectJobs from '../components/DirectJobs';
 
 const Wrap = ({ inline, onClose, title, children }: { inline?: boolean; onClose: () => void; title: string; children: React.ReactNode }) => (inline ? <Card>{children}</Card> : <Dialog open onClose={onClose} title={title} wide>{children}</Dialog>);
 const num = (v: string) => (v.trim() && !isNaN(Number(v)) ? Number(v) : undefined);
@@ -134,6 +135,8 @@ export function JobDetail({ job, onClose, inline }: { job: Job; onClose: () => v
       </div>
 
       <JobFollowUp job={job} patch={patch} go={go} />
+      <div className="mt-3 text-sm" data-testid="resume-snapshot">{job.resumeSnapshot ? <p>Resume snapshot for this application saved {job.resumeSnapshot.at.slice(0, 10)} ({job.resumeSnapshot.text.length} characters). <button type="button" className="min-h-11 underline" onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([job.resumeSnapshot!.text], { type: 'text/plain' })); a.download = 'resume-sent-' + job.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) + '.txt'; a.click(); }}>Download it</button></p>
+        : (profile.resumeText || '').trim() ? <Button variant="outline" className="min-h-11" onClick={() => patch({ resumeSnapshot: { at: new Date().toISOString(), text: profile.resumeText.slice(0, 60000) } })}>Save the resume I'm sending (snapshot)</Button> : null}</div>
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         {([['salaryMin', 'Pay min'], ['salaryMax', 'Pay max'], ['offerAmount', 'Offer received']] as const).map(([k, l]) => (
@@ -163,6 +166,7 @@ export default function Jobs() {
   return (
     <>
       <PageHeader title="Jobs" subtitle="Every role you are tracking, from saved to offer." action={<Button onClick={() => setAdding(true)}><Plus size={16} /> Add job</Button>} />
+      <DirectJobs />
       <PortalLinks role={(profile.targetRoles || '').split(/[,;\n]/)[0].trim()} loc={profile.location || ''} />
       {jobs.length === 0 ? (
         <EmptyState icon={<Briefcase size={32} />} title="No jobs yet" body="Paste a job description to score it against your resume and track it through to an offer." action={<Button onClick={() => setAdding(true)}><Plus size={16} /> Add your first job</Button>} />

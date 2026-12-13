@@ -1,0 +1,117 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Badge, Button, Card, Dialog, Input, Label, Select } from './ui';
+import { useApp } from '../lib/state';
+import { uid, today } from '../lib/utils';
+import { resumeFacts } from '../lib/gov/resumeMatch';
+import { applyFilters, badges, DEFAULT_FILTERS, filtersFromHash, filtersToHash, hiringVelocity, isAgency, keywordCoverage, preflight, expandQuery, type DJob, type Filters } from '../lib/directJobs';
+
+/** Direct-employer jobs from committed gzip shards (public/data/jobs-*.json.gz). Filtering runs in the browser. Akash Sync Agent. */
+async function loadShard(name: string): Promise<{ generatedAt?: string; jobs: DJob[] }> {
+  try {
+    const r = await fetch('/data/' + name); if (!r.ok || !r.body) return { jobs: [] };
+    const enc = r.headers.get('content-encoding') || '';
+    const buf = /gzip/.test(enc) ? await r.text() : await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    return JSON.parse(buf);
+  } catch { return { jobs: [] }; }
+}
+const QUEUE = 'jaos_ats_queue_v1';
+const H44 = 'min-h-11';
+
+export default function DirectJobs() {
+  const { profile, setJobs } = useApp();
+  const [all, setAll] = useState<DJob[] | null>(null); const [gen, setGen] = useState('');
+  const [f, setF] = useState<Filters>(() => (location.hash.includes('?') ? filtersFromHash(location.hash) : DEFAULT_FILTERS));
+  const [pre, setPre] = useState<DJob | null>(null); const [copied, setCopied] = useState(false); const [limit, setLimit] = useState(30);
+  useEffect(() => { Promise.all(['jobs-india.json.gz', 'jobs-remote.json.gz', 'jobs-gov.json.gz'].map(loadShard)).then((s) => { setAll(s.flatMap((x) => x.jobs || [])); setGen(s.map((x) => x.generatedAt).filter(Boolean).sort()[0] || ''); }); }, []);
+  useEffect(() => { const h = filtersToHash(f); if (location.hash !== h) history.replaceState(null, '', h); }, [f]);
+  const { shown, ms } = useMemo(() => { const t = performance.now(); const s = all ? applyFilters(all, f) : []; return { shown: s, ms: performance.now() - t }; }, [all, f]);
+  const vel = useMemo(() => { const m = new Map<string, ReturnType<typeof hiringVelocity>>(); for (const j of shown.slice(0, limit)) if (!m.has(j.company)) m.set(j.company, hiringVelocity(j.company, all || [])); return m; }, [shown, all, limit]);
+  const set = (p: Partial<Filters>) => { setF({ ...f, ...p }); setLimit(30); };
+  const share = async () => { const u = location.origin + '/' + filtersToHash(f); try { await navigator.clipboard.writeText(u); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { prompt('Copy this link', u); } };
+  const save = (j: DJob) => {
+    const snap = (profile.resumeText || '').trim();
+    setJobs((js) => [{ id: uid(), title: j.title, company: j.company, url: j.url, description: j.text || j.title, source: 'Company site', status: 'Saved', createdAt: today(), notes: 'From ' + j.ats + ' board. ' + j.why, interviews: [],
+      resumeSnapshot: snap ? { at: new Date().toISOString(), text: snap.slice(0, 60000) } : undefined } as any, ...js]);
+  };
+  const syn = expandQuery(f.q);
+  return (
+    <Card className="mb-6" data-testid="direct-jobs">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">Direct employer jobs</h2>
+        <p className="text-xs text-muted-foreground">From employers' own job boards (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable) and official government notices. Snapshot {gen ? gen.slice(0, 16).replace('T', ' ') + ' UTC' : 'loading'}.</p>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div><Label htmlFor="dj-q">Role</Label><Input id="dj-q" className={H44} value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="e.g. legal counsel" /></div>
+        <div><Label htmlFor="dj-region">Where</Label><Select id="dj-region" className={H44} value={f.region} onChange={(e) => set({ region: e.target.value as Filters['region'] })}><option value="all">India + remote + government</option><option value="india">India</option><option value="remote">Remote (open to India)</option><option value="gov">Government</option></Select></div>
+        <div><Label htmlFor="dj-fresh">Posted</Label><Select id="dj-fresh" className={H44} value={f.fresh} onChange={(e) => set({ fresh: e.target.value as Filters['fresh'] })}><option value="">Any time</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option></Select></div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {([['direct', 'Direct portals only'], ['noAgency', 'Direct employers only (hide agencies)'], ['noStale', 'Hide stale / ghost risk']] as const).map(([k, l]) => (
+          <label key={k} className={'inline-flex items-center gap-2 rounded-full border border-border px-3 text-sm ' + H44}><input type="checkbox" data-testid={'dj-' + k} className="h-5 w-5" checked={f[k]} onChange={(e) => set({ [k]: e.target.checked } as any)} />{l}</label>))}
+        <Button variant="outline" className={H44} onClick={share} data-testid="dj-share">{copied ? 'Link copied' : 'Copy link to these filters'}</Button>
+      </div>
+      {syn.length > 1 && <p className="mt-2 text-xs text-muted-foreground" data-testid="dj-syn">Also searching: {syn.slice(1, 9).join(', ')}{syn.length > 9 ? '…' : ''}</p>}
+      <p className="mt-2 text-xs text-muted-foreground" role="status"><span data-testid="dj-count">{all ? shown.length : '…'}</span> of {all?.filter((j) => !j.removedAt).length ?? '…'} open jobs · filtered in <span data-testid="dj-ms">{ms.toFixed(1)}</span> ms on this device</p>
+      <ul className="mt-3 grid gap-3">
+        {shown.slice(0, limit).map((j) => { const b = badges(j, all || []); const v = vel.get(j.company); return (
+          <li key={j.id} className="rounded-xl border border-border p-3" data-testid="dj-item">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0"><p className="font-medium break-words">{j.title}</p><p className="text-sm text-muted-foreground break-words">{j.company} · {j.location || '—'}{j.department ? ' · ' + j.department : ''}</p></div>
+              {v && j.region !== 'gov' && <span className="text-xs" title={v.why}>Hiring velocity <b>{v.score}</b>/100</span>}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1">{b.map((x) => <span key={x.id} title={x.why} data-badge={x.id}><Badge tone={x.id === 'stale' ? 'danger' : x.id === 'fresh' || x.id === 'surge' ? 'primary' : 'muted'}>{x.label}</Badge></span>)}{isAgency(j.company) && <Badge tone="gold">Agency</Badge>}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Why shown: {j.why}</p>
+            <div className="mt-2 flex flex-wrap gap-2"><Button className={H44} onClick={() => setPre(j)} data-testid="dj-apply">Check & apply</Button><Button variant="outline" className={H44} onClick={() => save(j)}>Save to tracker</Button></div>
+          </li>); })}
+      </ul>
+      {shown.length > limit && <Button variant="ghost" className={'mt-2 ' + H44} onClick={() => setLimit(limit + 30)}>Show more</Button>}
+      {pre && <Preflight job={pre} onClose={() => setPre(null)} />}
+      <AddCompany />
+    </Card>
+  );
+}
+
+function Preflight({ job, onClose }: { job: DJob; onClose: () => void }) {
+  const { profile } = useApp(); const resume = profile.resumeText || '';
+  const fx = resumeFacts(resume);
+  const [notice, setNotice] = useState(0); const [bar, setBar] = useState(false);
+  const rows = preflight(job.text, job.title, job.location, { years: fx.years, noticeDays: notice, degrees: (fx.degrees || []).join(' ') + ' ' + resume.slice(0, 4000), hasBar: bar });
+  const cov = keywordCoverage(job.text + ' ' + job.title, resume);
+  const blocks = rows.filter((r) => r.status === 'block').length;
+  return (
+    <Dialog open onClose={onClose} title={'Before you apply: ' + job.title}>
+      <div className="grid gap-3" data-testid="preflight">
+        {!resume.trim() && <p className="rounded-lg bg-muted px-3 py-2 text-sm">Add your resume in Setup for a real check. Until then, experience and keywords can't be compared.</p>}
+        <div className="flex flex-wrap gap-3 text-sm"><label className={'inline-flex items-center gap-2 ' + H44}>Your notice period (days)<Input type="number" min={0} max={180} value={notice} onChange={(e) => setNotice(Math.max(0, Math.min(180, Number(e.target.value) || 0)))} className="w-20" /></label>
+          <label className={'inline-flex items-center gap-2 ' + H44}><input type="checkbox" className="h-5 w-5" checked={bar} onChange={(e) => setBar(e.target.checked)} />I hold a bar enrolment or licence</label></div>
+        <ul className="grid gap-1">{rows.map((r) => <li key={r.id} data-status={r.status} className="text-sm"><b className={r.status === 'block' ? 'text-danger' : ''}>{r.status === 'ok' ? '✓' : r.status === 'block' ? '✕' : '?'} {r.label}:</b> {r.why}</li>)}</ul>
+        <div><p className="text-sm">Keyword coverage <b data-testid="pf-cov">{cov.pct}%</b> (target 70%)</p>
+          <div className="mt-1 h-2 w-full rounded-full bg-muted" aria-hidden><div className={'h-2 rounded-full ' + (cov.pct >= 70 ? 'bg-primary' : 'bg-danger')} style={{ width: cov.pct + '%' }} /></div>
+          {cov.missing.length > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="pf-missing">Missing from your resume: {cov.missing.join(', ')}</p>}
+          {!job.text && <p className="mt-1 text-xs text-muted-foreground">This board did not give us the full description, so coverage uses the title only. Open the posting to read it.</p>}</div>
+        <div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" className={H44} onClick={onClose}>Close</Button>
+          <a className={'inline-flex items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground ' + H44} href={job.url} target="_blank" rel="noopener noreferrer">{blocks ? 'Apply anyway (' + blocks + ' blocker' + (blocks > 1 ? 's' : '') + ')' : 'Open application'}</a></div>
+      </div>
+    </Dialog>
+  );
+}
+
+function AddCompany() {
+  const [url, setUrl] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState<any>(null); const [err, setErr] = useState('');
+  const [queue, setQueue] = useState<any[]>(() => { try { return JSON.parse(localStorage.getItem(QUEUE) || '[]'); } catch { return []; } });
+  const load = async () => { setBusy(true); setErr(''); setRes(null); try { const r = await fetch('/api/gov/ats', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Failed'); setRes(j); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
+  const enqueue = () => { if (!res?.company) return; const q = [...queue.filter((c) => !(c.ats === res.company.ats && c.slug === res.company.slug)), res.company]; setQueue(q); localStorage.setItem(QUEUE, JSON.stringify(q)); };
+  return (
+    <div className="mt-6 border-t border-border pt-4" data-testid="add-company">
+      <h3 className="font-semibold">Add a company career page</h3>
+      <p className="text-xs text-muted-foreground">Paste a careers link (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable, Darwinbox, Keka, Zoho Recruit or any careers page). Our server detects the job board and reads that board's public feed; it never fetches the page you pasted and stores nothing.</p>
+      <div className="mt-2 flex flex-wrap gap-2"><Input aria-label="Careers page URL" className={'flex-1 min-w-[12rem] ' + H44} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://jobs.lever.co/company" /><Button className={H44} disabled={busy || url.trim().length < 8} onClick={load} data-testid="ac-load">{busy ? 'Loading…' : 'Load live jobs'}</Button></div>
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
+      {res && <div className="mt-2 text-sm" data-testid="ac-result"><p>Detected <b>{res.company.ats}</b> · {res.company.slug} · {res.live ? res.jobs.length + ' live jobs' + (res.total && res.total > res.jobs.length ? ' (of ' + res.total + ')' : '') : 'not loaded live'}</p>
+        {res.errors?.map((e: string) => <p key={e} className="text-xs text-muted-foreground">{e}</p>)}
+        <ul className="mt-1 max-h-64 overflow-auto">{res.jobs.slice(0, 50).map((j: any) => <li key={j.id} className="py-1"><a className="inline-flex min-h-11 items-center underline break-words" href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a> <span className="text-xs text-muted-foreground">{j.location} · {j.region ? 'fits: ' + j.why : 'excluded: ' + j.why}</span></li>)}</ul>
+        <Button variant="outline" className={'mt-2 ' + H44} onClick={enqueue}>Queue for the shared ingest</Button></div>}
+      {queue.length > 0 && <p className="mt-2 text-xs text-muted-foreground" data-testid="ac-queue">Queued in this browser: {queue.map((c) => c.ats + ':' + c.slug).join(', ')}. The shared list only changes when the owner adds them to data/discovered_slugs.json. <button type="button" className="min-h-11 underline" onClick={() => navigator.clipboard?.writeText(JSON.stringify(queue, null, 1))}>Copy as JSON</button></p>}
+    </div>
+  );
+}

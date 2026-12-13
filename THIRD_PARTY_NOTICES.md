@@ -452,3 +452,9 @@ No third-party code reused. Data is read on our server from: FreeHire public API
 
 ## Government Jobs country providers (src/lib/gov/*)
 No new dependencies. Source directory, India rules summary, ranking idea and AU/IT/US portal notes come from the "National Government Job Search Engine Playbook" supplied by Akash (1 Nov 2026); links re-checked from our server the same day. Code written for this project (MIT).
+
+
+## JAOS v2 direct-employer job ingest (13 Dec 2026)
+
+No third-party code was copied. The connectors in server/ats/connectors.ts and scripts/ingest-ats.mjs were written clean-room against the public, documented job-board endpoints of Greenhouse, Lever, Ashby, Workday (CXS), SmartRecruiters and Workable, and against schema.org JobPosting markup. No new runtime library was added. crawl4ai (Apache-2.0) was considered for JS-heavy .gov pages but is not used, so it is not bundled; if it is added later, its Apache-2.0 notice goes here.
+Job data belongs to the employers who publish it; JAOS links back to each original posting.
