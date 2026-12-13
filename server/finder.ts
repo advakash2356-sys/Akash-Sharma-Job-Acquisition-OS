@@ -20,7 +20,7 @@ import * as smartrecruiters from "../scripts/collect/vendor/openjobs/smartrecrui
 
 const ADAPTERS: [string, any][] = [["Greenhouse", greenhouse], ["Lever", lever], ["Ashby", ashby], ["Workable", workable], ["SmartRecruiters", smartrecruiters]];
 const UA = { "user-agent": "Mozilla/5.0 (job-acquisition-os finder)", accept: "application/json" };
-const strip = (h: unknown) => String(h ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const strip = (h: unknown) => String(h ?? "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
 export async function getJson(url: string, ms = 8000, init: RequestInit = {}): Promise<any> {
@@ -212,9 +212,11 @@ export async function findJobs(raw: any): Promise<FinderOut> {
   const boards = discoverBoards(relevant).slice(0, 20);
   const ctx = { fetchJson: (u: string, init?: RequestInit) => getJson(u, 6000, init), logWarn: () => {} };
   const boardJobs = (await Promise.all(boards.map(async (b) => {
-    const list: any[] = await b.a.fetchJobs(b.h, ctx).catch(() => []);
+    // Greenhouse lists omit descriptions unless asked; the gates need them (location / work-authorisation lines).
+    const h = b.src === "Greenhouse" && b.h?.apiUrl && !/content=true/.test(b.h.apiUrl) ? { ...b.h, apiUrl: `${b.h.apiUrl}?content=true` } : b.h;
+    const list: any[] = await b.a.fetchJobs(h, ctx).catch(() => []);
     return list.filter((x) => termHit(x.title || "", terms)).slice(0, 15).map((x) => mk({ id: `b:${x.detail_url || x.apply_url}`, title: x.title, company: b.company, url: x.apply_url || x.detail_url,
-      source: `${b.src} board`, location: x.location || (x.remote ? "Remote" : ""), workMode: x.remote ? "remote" : "", postedAt: String(x.posted_date || "").slice(0, 10), description: strip(x.raw?.content || x.raw?.descriptionPlain || "").slice(0, 3000), discovered: true } as any));
+      source: `${b.src} board`, location: x.location || (x.remote ? "Remote" : ""), workMode: x.remote ? "remote" : "", postedAt: String(x.posted_date || "").slice(0, 10), description: strip(x.raw?.content || x.raw?.descriptionPlain || "").slice(0, 8000), discovered: true } as any));
   }))).flat();
   const seen = new Set<string>(); const hits: Hit[] = []; const dropped: Dropped[] = [];
   const dropIt = (j: FoundJob, reason: string) => dropped.push({ title: j.title, company: j.company, url: j.url, source: j.source, reason });

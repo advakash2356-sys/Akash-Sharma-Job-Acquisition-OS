@@ -27,7 +27,7 @@ export const AKASH_SEARCH_PROFILE: SearchProfile = {
   shift: 'us', salaryFloor: 2000000, currency: 'INR', needsVisa: true, needsRelocation: true,
   exclusions: ['court practice', 'intern', 'internship'],
   preferStartups: true,
-  lacks: ['certificate of practice', 'practising certificate', 'COP', 'licensed attorney', 'admitted to the bar', 'bar admission', 'J.D.', 'B.Tech', 'engineering degree', 'chartered accountant', 'CPA', 'company secretary', 'valid passport'],
+  lacks: ['certificate of practice', 'practising certificate', 'COP', 'licensed attorney', 'admitted to the bar', 'bar admission', 'J.D.', 'JD', 'active bar', 'bar membership', 'B.Tech', 'engineering degree', 'chartered accountant', 'CPA', 'company secretary', 'valid passport'],
   rules: [
     { kind: 'needs', phrase: 'CLM', context: 'contract, agreement, redline, legal, negotiat, clause', note: 'CLM here is not contract lifecycle management' },
     { kind: 'drop', phrase: 'customer lifecycle', note: 'Customer lifecycle marketing, not contracts' },
