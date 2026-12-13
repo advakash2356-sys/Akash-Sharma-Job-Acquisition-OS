@@ -8,3 +8,14 @@ export function inDomain(url: string) {
   if (IN_WHITELIST.some((d) => onDomain(h, d))) return { trusted: true, tier: 'WHITELIST_PSU' as const };
   return { trusted: false, tier: 'UNTRUSTED' as const };
 }
+
+/** True only for a link that points at a specific notice: a PDF/Office file, or a page deeper than a home, listing or news index.
+ *  A home page ("/"), a section index ("/news", "/recruitment") or a dated news index ("/news/date-wise-news/2026-12-13") is NOT a notice. */
+export function deepNotice(url: string): boolean {
+  let u: URL; try { u = new URL(url); } catch { return false; }
+  const p = u.pathname.replace(/\/+$/, ''); if (!p) return false;
+  if (/\.(pdf|docx?|xlsx?|zip)$/i.test(p)) return true;
+  const segs = p.split('/').filter(Boolean); const last = segs[segs.length - 1].replace(/\.(html?|php|aspx?|jsp)$/i, '').toLowerCase();
+  if (/^(index|home|default|news|date-wise-news|notices?|notifications?|recruitments?|careers?|vacanc(y|ies)|jobs?|openings?|whats-?new|announcements?|latest-?news|archive|list|search|\d{4}-\d{2}-\d{2})$/.test(last)) return false;
+  return segs.length >= 2 || /\d/.test(last) || last.length >= 18;
+}

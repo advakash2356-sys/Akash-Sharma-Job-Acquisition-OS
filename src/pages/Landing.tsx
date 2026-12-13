@@ -28,6 +28,7 @@ const STEPS = [
   ['06', 'Land the offer', 'Track each stage to the offer, with next actions, reminders for your calendar, pay you log on each job, and your weekly pace.'],
 ];
 
+import { startLandingMotion } from '../lib/landingMotion';
 export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; toggleTheme: () => void; enter: () => void }) {
   // The hero video (1.4 MB) only loads on wide screens with motion allowed; phones get the light poster image.
   const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)").matches);
@@ -39,41 +40,12 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const onScroll = () => setScrolled(window.scrollY > 40);
     window.addEventListener('scroll', onScroll, { passive: true });
-    // Animations (gsap + Lenis) are kept on every screen; they load just after first paint so the main content shows immediately.
-    // Only visitors who ask for reduced motion get the static page.
-    if (reduce) return () => window.removeEventListener('scroll', onScroll);
-    let cleanup = () => {}; let dead = false;
-    Promise.all([import('gsap'), import('gsap/ScrollTrigger'), import('lenis')]).then(([{ default: gsap }, { ScrollTrigger }, { default: Lenis }]) => {
-    if (dead) return; gsap.registerPlugin(ScrollTrigger);
-    const lenis = new Lenis({ lerp: 0.1 });
-    lenis.on('scroll', ScrollTrigger.update);
-    const tick = (t: number) => lenis.raf(t * 1000);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
-
-    const ctx = gsap.context(() => {
-      gsap.from('.hero-line', { yPercent: 110, opacity: 0, duration: 1.1, ease: 'power4.out', stagger: 0.12, delay: 0.15 });
-      gsap.from('.hero-fade', { y: 12, duration: 0.5, stagger: 0.05 }); // no opacity fade: keeps the main text visible at first paint (LCP)
-      gsap.to('.hero-media', { scale: 1.18, yPercent: 8, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-      gsap.to('.hero-copy', { opacity: 0, y: -80, ease: 'none', scrollTrigger: { trigger: '.hero', start: '30% top', end: 'bottom top', scrub: true } });
-
-      // Pinned path scene: steps reveal one by one while the line draws.
-      const tl = gsap.timeline({ scrollTrigger: { trigger: '.path-scene', start: 'top top', end: '+=2400', pin: true, scrub: 0.6 } });
-      tl.fromTo('.path-bg', { scale: 1.15 }, { scale: 1, duration: STEPS.length }, 0);
-      tl.fromTo('.path-line', { scaleY: 0 }, { scaleY: 1, duration: STEPS.length, ease: 'none' }, 0);
-      STEPS.forEach((_, i) => {
-        tl.fromTo(`.path-step-${i}`, { opacity: 0.12, x: 30 }, { opacity: 1, x: 0, duration: 0.6 }, i);
-        if (i < STEPS.length - 1) tl.to(`.path-step-${i}`, { opacity: 0.35, duration: 0.4 }, i + 0.9);
-      });
-
-      gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
-        gsap.from(el, { opacity: 0, y: 50, duration: 0.9, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } });
-      });
-    }, root);
-
-    cleanup = () => { ctx.revert(); gsap.ticker.remove(tick); lenis.destroy(); };
-    });
-    return () => { dead = true; cleanup(); window.removeEventListener('scroll', onScroll); };
+    // Animations (own motion code + Lenis) start after first paint; visitors who ask for reduced motion get the static page.
+    if (reduce || !root.current) return () => window.removeEventListener('scroll', onScroll);
+    let stop = () => {}; let dead = false;
+    const ric: (cb: () => void) => number = (window as any).requestIdleCallback ? (cb) => (window as any).requestIdleCallback(cb, { timeout: 1200 }) : (cb) => window.setTimeout(cb, 200);
+    const h = ric(() => { if (!dead && root.current) stop = startLandingMotion(root.current, STEPS.length); });
+    return () => { dead = true; (window as any).cancelIdleCallback?.(h); stop(); window.removeEventListener('scroll', onScroll); };
   }, []);
 
   const nav = (
@@ -132,6 +104,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       </section>
 
       {/* PINNED PATH */}
+      <div className="path-pin">
       <section id="path" className="path-scene relative h-screen overflow-hidden bg-[#0d0b0a] text-[#f4ede2] grain">
         <img src="/ridges-path.jpg" alt="A winding path across mountain ridges, showing the steps from search to offer" className="path-bg absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b0a]/95 via-[#0d0b0a]/70 to-[#0d0b0a]/45" />
@@ -158,6 +131,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
           </div>
         </div>
       </section>
+      </div>
 
       {/* BENTO */}
       <section id="tools" className="mx-auto max-w-6xl px-5 py-24 sm:px-10">
@@ -205,8 +179,8 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
             <a href="/feedback#comments" className="label inline-flex min-h-11 items-center hover:text-primary">Comments</a>
             <ShareButton className="label inline-flex min-h-11 items-center cursor-pointer hover:text-primary" />
             <a href="/about" className="label inline-flex min-h-11 items-center hover:text-primary">About</a>
-            <a href="/terms" className="label inline-flex min-h-11 items-center hover:text-primary">Terms</a>
-            <a href="/privacy" className="label inline-flex min-h-11 items-center hover:text-primary">Privacy & security</a>
+            <a href="/terms" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Terms</a>
+            <a href="/privacy" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Privacy & security</a>
             <a href="/privacy#delete" className="label inline-flex min-h-11 items-center hover:text-primary">Delete my data</a>
           </nav>
         </div>

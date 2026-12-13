@@ -103,3 +103,15 @@ h1, h2, .display { font-family: var(--font-serif); letter-spacing: -0.02em; font
   table { display: block; max-width: 100%; overflow-x: auto; }
   pre, code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+
+/* Landing motion (own code, replaces GSAP): sticky pin for the path scene and CSS reveals. Only active when JS has started the motion. */
+.motion-on .path-pin { height: calc(100vh + 2400px); }
+.motion-on .path-scene { position: sticky; top: 0; }
+.motion-on .hero-media, .motion-on .hero-copy, .motion-on .path-bg, .motion-on .path-line, .motion-on [class*="path-step-"] { will-change: transform; }
+.rv-hidden { opacity: 0; transform: translateY(50px); }
+.rv-hidden.rv-in { opacity: 1; transform: none; transition: opacity .9s cubic-bezier(.215,.61,.355,1), transform .9s cubic-bezier(.215,.61,.355,1); }
+
+/* Shown only when JavaScript is off (index.html <noscript>); classes instead of inline style= so the CSP needs no 'unsafe-inline'. */
+.nojs-main { max-width: 640px; margin: 40px auto; padding: 0 20px; font-family: system-ui, sans-serif; color: #f4ede2; background: #0d0b0a; }
+.nojs-a { color: #ff6a2b; }

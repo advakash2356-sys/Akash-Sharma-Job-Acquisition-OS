@@ -182,8 +182,8 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
         <button onClick={() => go('overview')} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm cursor-pointer hover:bg-muted" data-testid="public-workspace-lock" aria-label="Full workspace: sign in and agree first"><Lock size={15} /> Full workspace: sign in and agree first</button>
       </header>
       <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8" data-testid="public-tool-layout">
-        <ErrorBoundary key={page}><Suspense fallback={<p className="label text-muted-foreground">Loading…</p>}><Page /></Suspense></ErrorBoundary>
-        <footer className="mt-12 border-t border-border pt-4 text-xs text-muted-foreground" data-testid="app-credit"><button onClick={() => go('about')} className="min-h-11 cursor-pointer hover:text-primary">{CREDIT}</button> · <button onClick={() => go('terms')} className="min-h-11 cursor-pointer hover:text-primary">Terms</button> · <button onClick={() => go('privacy')} className="min-h-11 cursor-pointer hover:text-primary">Privacy</button></footer>
+        <ErrorBoundary key={page}><Suspense fallback={<p className="label min-h-[100svh] text-muted-foreground">Loading…</p>}><Page /></Suspense></ErrorBoundary>
+        <footer className="mt-12 border-t border-border pt-4 text-xs text-muted-foreground" data-testid="app-credit"><button onClick={() => go('about')} className="min-h-11 min-w-11 cursor-pointer px-1 hover:text-primary">{CREDIT}</button> · <button onClick={() => go('terms')} className="min-h-11 min-w-11 cursor-pointer px-1 hover:text-primary">Terms</button> · <button onClick={() => go('privacy')} className="min-h-11 min-w-11 cursor-pointer px-1 hover:text-primary">Privacy</button></footer>
       </main>
     </Ctx.Provider>
   );
@@ -216,11 +216,11 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
           <footer className="mt-12 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-4 text-xs text-muted-foreground" data-testid="app-credit">
             <a href="/about" onClick={(e) => { e.preventDefault(); go('about'); }} className="inline-flex min-h-11 items-center font-medium text-foreground hover:text-primary">{CREDIT}</a>
             <span>{COPYRIGHT}</span>
-            <a href="/terms" onClick={(e) => { e.preventDefault(); go('terms'); }} className="inline-flex min-h-11 items-center hover:text-primary">Terms</a>
-            <a href="/privacy" onClick={(e) => { e.preventDefault(); go('privacy'); }} className="inline-flex min-h-11 items-center hover:text-primary">Privacy</a>
-            <a href="/feedback" onClick={(e) => { e.preventDefault(); go('feedback'); }} className="inline-flex min-h-11 items-center hover:text-primary">Feedback</a>
-            <a href="/accessibility" onClick={(e) => { e.preventDefault(); go('accessibility'); }} className="inline-flex min-h-11 items-center hover:text-primary">Accessibility</a>
-            <a href="/security" onClick={(e) => { e.preventDefault(); go('security'); }} className="inline-flex min-h-11 items-center hover:text-primary">Security</a>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); go('terms'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Terms</a>
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); go('privacy'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Privacy</a>
+            <a href="/feedback" onClick={(e) => { e.preventDefault(); go('feedback'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Feedback</a>
+            <a href="/accessibility" onClick={(e) => { e.preventDefault(); go('accessibility'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Accessibility</a>
+            <a href="/security" onClick={(e) => { e.preventDefault(); go('security'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Security</a>
           </footer>
         </main>
       </div>

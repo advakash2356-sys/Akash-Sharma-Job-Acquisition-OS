@@ -8,7 +8,7 @@
 import { fromEmploymentNews, fromIsro, fromS3waas, S3_SITES, EN_URL, ISRO_URL, S3_PATH } from "./govOfficial.js";
 import { SOURCES } from "../scripts/gov-ingest/sources.js";
 import { allowed, fetchText, parseLinks, datesIn } from "../scripts/gov-ingest/ingest.js";
-import { checkHealth } from "../scripts/gov-ingest/health.js";
+import { checkHealthSafe } from "./safeFetch.js";
 import { cleanTitle, isJobNotice, NOT_A_JOB } from "../src/lib/gov/entities.js";
 import { inDomain } from "../src/lib/gov/domain.js";
 import type { GovPosting } from "./govPostings.js";
@@ -48,10 +48,11 @@ export async function officialIngest(today: string): Promise<{ postings: GovPost
   await Promise.all(tasks);
   return { postings: out, report };
 }
-/** HEAD then GET, 5 s, once per unique URL: marks linkHealth and drops 404 / 410 / 5xx. */
+/** HEAD then GET, 5 s, once per unique URL, only for https official-domain URLs, through the SSRF guard (server/safeFetch.ts).
+ *  Marks linkHealth ("live" | "unknown" | "dead" | "unchecked") and drops 404 / 410 / 5xx. Anything else is never requested ("unchecked"). */
 export async function healthAll<T extends { noticeUrl: string; linkHealth?: string }>(list: T[]): Promise<{ kept: T[]; dead: number }> {
   const urls = [...new Set(list.map((p) => p.noticeUrl))]; const h = new Map<string, string>();
-  await pool(urls, 16, async (u) => { h.set(u, (await checkHealth(u, UA_GOV)).state); });
+  await pool(urls, 16, async (u) => { h.set(u, (await checkHealthSafe(u, UA_GOV)).state); });
   for (const p of list) p.linkHealth = h.get(p.noticeUrl) || "unknown";
   const kept = list.filter((p) => p.linkHealth !== "dead"); return { kept, dead: list.length - kept.length };
 }

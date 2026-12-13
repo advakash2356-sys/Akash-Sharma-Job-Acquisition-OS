@@ -121,6 +121,7 @@ Full guide: `docs/FEEDBACK_SETUP.md`. Search Console and Bing: `docs/SEO_SETUP.m
   - and others.
 
   Authors and licence texts: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+  Code libraries are MIT/Apache-2.0/BSD/ISC; the four self-hosted typefaces (Fraunces, Geist, Geist Mono, Instrument Serif) are SIL OFL-1.1 and credited there. GSAP was removed (non-listed licence).
 - The app shows **"Made by Akash Sync Agent"** in the footer, the sidebar, the About page and, optionally, in exported files.
 
 More docs: `docs/PROMISE_AUDIT.md` (each landing claim and its status), `docs/LEGAL_COPY_AUDIT.md`, `docs/FREEHIRE.md`, `DESIGN.md`.
