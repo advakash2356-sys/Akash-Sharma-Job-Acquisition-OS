@@ -5,6 +5,7 @@ import { cn } from '../../lib/utils';
 export function Button({ variant = 'primary', size = 'md', className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'outline' | 'ghost' | 'danger'; size?: 'sm' | 'md' }) {
   return (
     <button
+      type="button"
       {...p}
       className={cn(
         'inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer',

@@ -59,6 +59,18 @@ function buildHandle({ tenant, wdN, siteId }) {
   };
 }
 
+/** Some tenants (e.g. Vertex, Accenture) leave locationsText blank; the path slug still names it: /job/Remote---IND/Title_JR1 -> "Remote - IND". Akash Sync Agent. */
+export function workdayPathLocation(extPath, title = '') {
+  const segs = String(extPath || '').split('/').filter(Boolean);
+  const i = segs.indexOf('job');
+  if (i >= 0 && segs.length - i >= 3) {
+    const slug = decodeURIComponent(segs[i + 1]).replace(/---/g, ' - ').replace(/--/g, ', ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+    if (slug) return slug;
+  }
+  const m = String(title).match(/\(([^)]*(?:India|Remote|USA|United States|UK|Canada|Germany|Singapore)[^)]*)\)/i);
+  return m ? m[1].trim() : '';
+}
+
 function isRemote(title, location) {
   const hay = `${title || ''} ${location || ''}`.toLowerCase();
   return /\bremote\b|\banywhere\b|work from home|\bwfh\b/.test(hay);
@@ -102,7 +114,7 @@ export async function fetchJobs(handle, ctx) {
       if (!Array.isArray(postings) || postings.length === 0) break;
       for (const p of postings) {
         const title = p.title || '';
-        const location = p.locationsText || '';
+        const location = p.locationsText || workdayPathLocation(p.externalPath, title);
         const extPath = p.externalPath || '';
         const detailUrl = extPath
           ? `https://${handle.host}/${handle.siteId}${extPath.startsWith('/') ? extPath : '/' + extPath}` // JAOS fix: the career-site segment is required, without it links 404

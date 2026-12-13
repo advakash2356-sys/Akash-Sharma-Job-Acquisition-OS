@@ -16,7 +16,7 @@ import { ConsentBoxes } from '../components/ConsentBoxes';
 export default function ResumePage() {
   const { profile, setProfile, jobs, setJobs, hasResume } = useApp();
   const [msg, setMsg] = useState('');
-  const { hasKey } = useAiReady();
+  const { ready: hasKey } = useAiReady();
   const [filling, setFilling] = useState(false);
   const fillv = (cur: string | undefined, v: unknown) => (cur && cur.trim()) ? cur : (typeof v === 'string' ? v.trim() : '');
   const aiFill = async (text = profile.resumeText) => {

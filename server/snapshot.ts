@@ -8,6 +8,18 @@ const GENERIC = new Set(["associate", "consultant", "analyst", "engineer", "mana
  * Workable, Himalayas, Remote OK, Remotive, Arbeitnow) from the repo's `jobs-data` branch, cached 30 min per instance.
  * Only titles are matched here; the CV never reaches the server. Akash Sync Agent (t345u).
  */
+/** Blank Workday location (e.g. Vertex, Accenture): read it from the URL slug /job/Remote---IND/Title_JR1, else "(India)" in the title. */
+export function urlLocation(u: string, title = ""): string {
+  if (/myworkdayjobs\.com/i.test(u || "")) {
+    try {
+      const segs = new URL(u).pathname.split("/").filter(Boolean), i = segs.indexOf("job");
+      if (i >= 0 && segs.length - i >= 3) return decodeURIComponent(segs[i + 1]).replace(/-+/g, " ").replace(/\s+/g, " ").trim();
+    } catch { /* bad URL */ }
+  }
+  const m = String(title).match(/\(([^)]*(?:India|Remote|USA|United States|UK|Canada|Singapore)[^)]*)\)/i);
+  return m ? m[1].trim() : "";
+}
+
 export const SNAPSHOT_URL = process.env.JOBS_SNAPSHOT_URL || "https://raw.githubusercontent.com/advakash2356-sys/Akash-Sharma-Job-Acquisition-OS/jobs-data/data/jobs-snapshot.json.gz";
 const TTL = 30 * 60 * 1000;
 export interface Snap { t: string; c: string; l: string; u: string; d: string; s: string; r: 0 | 1; k: string; v?: 1 }
@@ -31,7 +43,7 @@ export function matchSnapshot(jobs: Snap[], titles: string[], max = 400, strict 
   const out: FoundJob[] = [];
   for (const j of jobs) {
     const nt = norm(j.t); if (!phrases.some((p) => nt.includes(p))) continue;
-    out.push({ id: `snap:${j.u}`, title: j.t, company: j.c, location: j.l || (j.r ? "Remote" : ""), url: j.u, listingUrl: j.u, postedAt: j.d, source: j.s, workMode: j.r ? "remote" : "", description: `${j.t} at ${j.c}. ${j.l}${j.v ? ". Visa sponsorship / relocation mentioned in the posting." : ""}`, skills: [], countryCodes: [], category: j.k } as FoundJob);
+    out.push({ id: `snap:${j.u}`, title: j.t, company: j.c, location: j.l || urlLocation(j.u, j.t) || (j.r ? "Remote" : ""), url: j.u, listingUrl: j.u, postedAt: j.d, source: j.s, workMode: j.r || /\bremote\b/i.test(urlLocation(j.u, j.t)) ? "remote" : "", description: `${j.t} at ${j.c}. ${j.l}${j.v ? ". Visa sponsorship / relocation mentioned in the posting." : ""}`, skills: [], countryCodes: [], category: j.k } as FoundJob);
     if (out.length >= max * 3) break;
   }
   return out.sort((a, b) => b.postedAt.localeCompare(a.postedAt)).slice(0, max);

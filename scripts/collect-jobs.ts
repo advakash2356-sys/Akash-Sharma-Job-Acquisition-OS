@@ -67,7 +67,8 @@ async function ats() {
   const companies: any[] = await fetchJson(OPENJOBS);
   // More boards: career-ops templates/portals.example.yml (MIT) URLs, plus boards discovered from apply links in the
   // previous snapshot and this run's open feeds (a public apply URL on an ATS host means a public board).
-  const extra = readFileSync(new URL("./collect/career-ops-boards.txt", import.meta.url), "utf8").split(/\s+/).filter(Boolean);
+  // career-ops boards + boards discovered by profile-driven searches (Himalayas/Workable company slugs, apply links), refreshed by scripts.
+  const extra = ["career-ops-boards.txt", "discovered-boards.txt"].flatMap((f) => { try { return readFileSync(new URL(`./collect/${f}`, import.meta.url), "utf8").split(/\s+/).filter(Boolean); } catch { return []; } });
   for (const u of [...extra, ...discovered]) companies.push({ name: "", ats_links: [u] });
   const adapters: [string, any][] = [["Greenhouse", greenhouse], ["Lever", lever], ["Ashby", ashby], ["Workable", workable], ["SmartRecruiters", smartrecruiters], ["Recruitee", recruitee], ["Personio", personio], ["Teamtailor", teamtailor], ["BambooHR", bamboohr], ["Breezy", breezy], ["Jobvite", jobvite], ["JOIN", joincom]];
   const work: { name: string; src: string; a: any; h: any }[] = []; const seen = new Set<string>();

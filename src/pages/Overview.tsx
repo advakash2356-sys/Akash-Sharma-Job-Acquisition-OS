@@ -17,7 +17,7 @@ export default function Overview() {
   const scored = jobs.filter((j) => j.score).length;
   const steps = [
     { done: hasResume, label: 'Add your resume', page: 'resume' as const },
-    { done: hasKey, label: 'Add your free Gemini API key', page: 'settings' as const },
+    { done: hasKey || ready, label: hasKey || !ready ? 'Add your free Gemini API key' : 'AI ready (free built-in AI; add your own Gemini key for faster answers)', page: 'settings' as const },
     { done: jobs.length > 0, label: 'Add a job you want', page: 'jobs' as const },
     { done: scored > 0, label: 'Score it against your resume', page: 'jobs' as const },
   ];

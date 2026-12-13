@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { KanbanSquare, GraduationCap, LayoutDashboard, Briefcase, CalendarDays, FileText, Wand2, Send, Settings as Cog, LineChart, BarChart3, ShieldCheck, ShieldAlert, FileSearch, Globe, Menu, Sun, Moon, X, MessageSquare, Info, Fingerprint, Landmark } from 'lucide-react';
+import { KanbanSquare, GraduationCap, LayoutDashboard, Briefcase, CalendarDays, FileText, Wand2, Send, Settings as Cog, LineChart, BarChart3, ShieldCheck, ShieldAlert, FileSearch, Globe, Menu, Sun, Moon, X, MessageSquare, Info, Fingerprint, Landmark, Search } from 'lucide-react';
 import { emptyProfile, type Job, type Profile } from './types';
 import { Ctx, type PageId } from './lib/state';
 import { funnel, getIdToken, getSession, isClientId, loadClientId, pingVisit, watchAuth, type AuthUser } from './lib/googleAuth';
@@ -43,11 +43,12 @@ const OfferShield = lazy(() => import('./pages/OfferShield'));
 const RemoteKit = lazy(() => import('./pages/RemoteKit'));
 const H1bSprint = lazy(() => import('./pages/H1bSprint'));
 const GovJobs = lazy(() => import('./pages/GovJobs'));
+const Finder = lazy(() => import('./pages/Finder'));
 const VoicePractice = lazy(() => import('./pages/VoicePractice'));
 import FlowStepper from './components/FlowStepper';
 // Dev-only: lets the launch audit prove the error boundary catches a crash.
 const Crash = (): React.ReactElement => { throw new Error('Test crash (dev only)'); };
-const PAGE_IDS = ['setup', 'overview', 'jobs', 'interviews', 'resume', 'tailor', 'outreach', 'salary', 'insights', 'privacy', 'settings', 'about', 'terms', 'feedback', 'job', 'security', 'accessibility', 'prep', 'tracker', 'profilematch', 'scam-shield', 'offer-shield', 'remote-kit', 'h1b-sprint', 'gov-jobs', 'voice-practice'];
+const PAGE_IDS = ['finder', 'setup', 'overview', 'jobs', 'interviews', 'resume', 'tailor', 'outreach', 'salary', 'insights', 'privacy', 'settings', 'about', 'terms', 'feedback', 'job', 'security', 'accessibility', 'prep', 'tracker', 'profilematch', 'scam-shield', 'offer-shield', 'remote-kit', 'h1b-sprint', 'gov-jobs', 'voice-practice'];
 /** '#/app/<page>' deep links. Unknown page -> 404. '#/app' alone -> null (default page). */
 const isPublic = (p: string) => (PUBLIC_PAGES as readonly string[]).includes(p);
 /** Keep <title>, description, canonical and og:url in step with the visible page. */
@@ -62,7 +63,7 @@ const hashPage = (): PageId | null => { const m = location.hash.match(/^#\/app\/
 
 const NAV: { group: string; items: { id: PageId; label: string; icon: React.ElementType }[] }[] = [
   { group: 'Overview', items: [{ id: 'setup', label: 'Guided setup', icon: Wand2 }, { id: 'overview', label: 'Dashboard', icon: LayoutDashboard }] },
-  { group: 'Pipeline', items: [{ id: 'jobs', label: 'Jobs (pick one)', icon: Briefcase }, { id: 'tracker', label: 'Application tracker', icon: KanbanSquare }, { id: 'scam-shield', label: 'Scam Shield', icon: ShieldAlert }, { id: 'offer-shield', label: 'Offer Shield', icon: FileSearch }, { id: 'remote-kit', label: 'Remote-Ready kit', icon: Globe }, { id: 'gov-jobs', label: 'Government Jobs', icon: Landmark }, { id: 'h1b-sprint', label: 'H-1B 60-day sprint', icon: CalendarDays }, { id: 'interviews', label: 'Interviews', icon: CalendarDays }, { id: 'prep', label: 'Interview prep', icon: GraduationCap }, { id: 'voice-practice', label: 'Voice interview (beta)', icon: GraduationCap }, { id: 'insights', label: 'Insights', icon: BarChart3 }, { id: 'salary', label: 'Salary', icon: LineChart }] },
+  { group: 'Pipeline', items: [{ id: 'finder', label: 'Job finder (my profile)', icon: Search }, { id: 'jobs', label: 'Jobs (pick one)', icon: Briefcase }, { id: 'tracker', label: 'Application tracker', icon: KanbanSquare }, { id: 'scam-shield', label: 'Scam Shield', icon: ShieldAlert }, { id: 'offer-shield', label: 'Offer Shield', icon: FileSearch }, { id: 'remote-kit', label: 'Remote-Ready kit', icon: Globe }, { id: 'gov-jobs', label: 'Government Jobs', icon: Landmark }, { id: 'h1b-sprint', label: 'H-1B 60-day sprint', icon: CalendarDays }, { id: 'interviews', label: 'Interviews', icon: CalendarDays }, { id: 'prep', label: 'Interview prep', icon: GraduationCap }, { id: 'voice-practice', label: 'Voice interview (beta)', icon: GraduationCap }, { id: 'insights', label: 'Insights', icon: BarChart3 }, { id: 'salary', label: 'Salary', icon: LineChart }] },
   { group: 'Resume', items: [{ id: 'resume', label: 'My resume', icon: FileText }, { id: 'tailor', label: 'Application packs', icon: Wand2 }, { id: 'profilematch', label: 'Profile match', icon: Fingerprint }] },
   { group: 'Outreach', items: [{ id: 'outreach', label: 'Outreach studio', icon: Send }] },
   { group: 'Account', items: [{ id: 'settings', label: 'Settings', icon: Cog }, { id: 'privacy', label: 'Privacy & security', icon: ShieldCheck }, { id: 'feedback', label: 'Share feedback', icon: MessageSquare }, { id: 'about', label: 'About', icon: Info }] },
@@ -83,9 +84,9 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   // One-time migration of documents saved by older builds or imports in other shapes (e.g. a structured resume where text was expected).
   useEffect(() => { if (Array.isArray(jobs) && jobs.some(needsMigration)) setJobs((js) => js.map(normaliseJob)); }, [jobs]);
   const [page, setPage] = useState<PageId>(() => hashPage() || ((profile.resumeText || '').trim().length < 50 ? 'setup' : 'overview'));
-  const [selectedJobId, setSelectedJobId] = useLocalState<string>(scoped('jaos_current_job', uid), (location.hash.match(/^#\/app\/job\/([^/?#]+)/) || [])[1] ? decodeURIComponent(location.hash.match(/^#\/app\/job\/([^/?#]+)/)![1]) : '');
+  const [selectedJobId, setSelectedJobId] = useLocalState<string>(scoped('jaos_current_job', uid), (location.hash.match(/^#\/app\/job\/(.+)$/) || [])[1] ? decodeURIComponent(location.hash.match(/^#\/app\/job\/(.+)$/)![1]) : '');
   const [menu, setMenu] = useState(false);
-  useEffect(() => { const jm = location.hash.match(/^#\/app\/job\/([^/?#]+)/); if (jm) setSelectedJobId(decodeURIComponent(jm[1])); }, []);
+  useEffect(() => { const jm = location.hash.match(/^#\/app\/job\/(.+)$/); if (jm) setSelectedJobId(decodeURIComponent(jm[1])); }, []);
   const [inApp, setInApp] = useState(() => location.hash.startsWith('#/app'));
   const [gate, setGate] = useState<boolean | null>(null);
   useEffect(() => { loadClientId().then((id) => setGate(isClientId(id))); }, []);
@@ -93,9 +94,9 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => { if (!user) return; getIdToken().then((t) => t && fetch('/api/admin/whoami', { headers: { Authorization: `Bearer ${t}` } }).then((r) => setIsAdmin(r.ok))).catch(() => {}); }, [user?.uid]);
   useEffect(() => {
-    const f = () => { setInApp(location.hash.startsWith('#/app')); const jm = location.hash.match(/^#\/app\/job\/([^/?#]+)/); if (jm) setSelectedJobId(decodeURIComponent(jm[1])); const hp = hashPage(); if (hp) { setPage(hp); window.scrollTo(0, 0); } };
-    window.addEventListener('hashchange', f);
-    return () => window.removeEventListener('hashchange', f);
+    const f = () => { setInApp(location.hash.startsWith('#/app')); const jm = location.hash.match(/^#\/app\/job\/(.+)$/); if (jm) setSelectedJobId(decodeURIComponent(jm[1])); const hp = hashPage(); if (hp) { setPage(hp); window.scrollTo(0, 0); } };
+    window.addEventListener('hashchange', f); window.addEventListener('popstate', f);
+    return () => { window.removeEventListener('hashchange', f); window.removeEventListener('popstate', f); };
   }, []);
   const enter = () => { track('start_setup'); location.hash = '#/app'; window.scrollTo(0, 0); };
   const leave = () => { try { history.pushState(null, '', '/'); } catch { location.hash = ''; } setInApp(false); window.scrollTo(0, 0); };
@@ -113,7 +114,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   const go = (p: PageId, jobId?: string) => {
     if (jobId) setSelectedJobId(jobId);
     setPage(p);
-    try { const q = p === 'notfound' ? 'overview' : p; history.replaceState(null, '', `${isPublic(q) ? `/${q}` : '/'}#/app/${q}${q === 'job' && (jobId || selectedJobId) ? `/${encodeURIComponent(jobId || selectedJobId)}` : ''}`); } catch { /* ignore */ }
+    try { const q = p === 'notfound' ? 'overview' : p; (p === 'job' ? history.pushState.bind(history) : history.replaceState.bind(history))(null, '', `${isPublic(q) ? `/${q}` : '/'}#/app/${q}${q === 'job' && (jobId || selectedJobId) ? `/${encodeURIComponent(jobId || selectedJobId)}` : ''}`); } catch { /* ignore */ }
     setMenu(false);
     window.scrollTo(0, 0);
   };
@@ -126,7 +127,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   useEffect(() => { const k = () => { if (getUserApiKey()) track('key_added'); }; k(); window.addEventListener(KEY_EVENT, k); return () => window.removeEventListener(KEY_EVENT, k); }, []);
   useEffect(() => { if (jobs.some((j) => j.found)) track('first_job_found'); }, [jobs]);
 
-  const Page = { setup: Setup, overview: Overview, jobs: Jobs, interviews: Interviews, resume: ResumePage, tailor: Tailor, outreach: Outreach, salary: Salary, insights: Insights, prep: PrepPage, tracker: Tracker, profilematch: ProfileMatch, 'scam-shield': ScamShield, 'offer-shield': OfferShield, 'remote-kit': RemoteKit, 'h1b-sprint': H1bSprint, 'gov-jobs': GovJobs, 'voice-practice': VoicePractice, privacy: Privacy, settings: SettingsPage, about: About, terms: Terms, security: Security, accessibility: Accessibility, feedback: Feedback, job: JobPage, notfound: () => <NotFound home={() => { location.hash = '#/app'; go('overview'); }} /> }[page];
+  const Page = { finder: Finder, setup: Setup, overview: Overview, jobs: Jobs, interviews: Interviews, resume: ResumePage, tailor: Tailor, outreach: Outreach, salary: Salary, insights: Insights, prep: PrepPage, tracker: Tracker, profilematch: ProfileMatch, 'scam-shield': ScamShield, 'offer-shield': OfferShield, 'remote-kit': RemoteKit, 'h1b-sprint': H1bSprint, 'gov-jobs': GovJobs, 'voice-practice': VoicePractice, privacy: Privacy, settings: SettingsPage, about: About, terms: Terms, security: Security, accessibility: Accessibility, feedback: Feedback, job: JobPage, notfound: () => <NotFound home={() => { location.hash = '#/app'; go('overview'); }} /> }[page];
 
   const sidebar = (
     <nav aria-label="Main" className="flex h-full flex-col gap-6 overflow-y-auto p-4">

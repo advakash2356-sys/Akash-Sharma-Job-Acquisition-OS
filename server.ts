@@ -13,7 +13,8 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { verifyGoogleIdToken } from "./server/googleAuth.js";
 import { rateLimit, searchJobs } from "./server/jobsSearch.js";
-import { handleAction, keyFromHeaders, serverKeyConfigured, ApiError } from "./server/handlers.js";
+import { findJobs } from "./server/finder.js";
+import { handleAction, keyFromHeaders, serverKeyConfigured, freeAiAvailable, ApiError } from "./server/handlers.js";
 
 async function startServer() {
   const app = express();
@@ -23,7 +24,7 @@ async function startServer() {
 
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
   app.get("/api/gov/postings", async (_req, res) => { try { res.json(await govPostings()); } catch (e: any) { res.status(502).json({ error: e.message }); } });
-  app.get("/api/status", async (_req, res) => res.json({ serverKey: serverKeyConfigured(), googleClientId: googleClientId() || null, banner: await publicBanner() }));
+  app.get("/api/status", async (_req, res) => res.json({ serverKey: serverKeyConfigured(), freeAi: freeAiAvailable(), googleClientId: googleClientId() || null, banner: await publicBanner() }));
   app.post("/api/auth/google", async (req, res) => {
     try {
       checkOrigin(req.headers);
@@ -63,6 +64,15 @@ async function startServer() {
       res.json({ result: await searchJobs(req.body || {}) });
     } catch (e: any) {
       res.status(e instanceof ApiError ? e.status : 500).json({ error: e.message || "Failed", code: e.code });
+    }
+  });
+  app.post("/api/jobs/find", async (req, res) => {
+    try {
+      checkOrigin(req.headers); await requireUser(req.headers); checkBody(req.body);
+      rateLimit(clientIp(req.headers, req.ip));
+      res.json({ result: await findJobs(req.body?.profile || {}) });
+    } catch (e: any) {
+      res.status(e instanceof ApiError ? e.status : e?.status || 500).json({ error: e.message || "Failed", code: e.code });
     }
   });
   app.post("/api/ai/:action", async (req, res) => {

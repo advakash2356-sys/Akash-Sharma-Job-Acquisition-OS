@@ -142,6 +142,19 @@ async function get(url: string, accept: string) {
   catch (e: any) { throw new Error(e?.name === "AbortError" ? "no answer within 9 seconds" : e.message || "failed"); } finally { clearTimeout(timer); }
 }
 
+/** Aggregator items: open each page and take the official portal link (.gov.in / .nic.in / s3waas) it cites, so the card links to the
+ *  official notice instead of the aggregator. Location falls back to the state. Bounded: 30 pages, 6 s each, in parallel. */
+export async function resolveOfficial(list: GovPosting[], fetchText = async (u: string) => (await get(u, "text/html")).text()) {
+  await Promise.allSettled(list.filter((p) => !p.official).slice(0, 30).map(async (p) => {
+    const html = await fetchText(p.noticeUrl);
+    const links = (html.match(/https?:\/\/[a-z0-9.-]+\.(?:gov|nic)\.in(?:\/[^"'<>\s]*)?/gi) || []).filter((u) => !/india\.gov\.in\/?$|digitalindia|mygov/i.test(u));
+    const best = links.find((u) => /\.pdf|notif|advert|recruit|career|vacanc/i.test(u)) || links[0];
+    if (best) { p.noticeUrl = best; p.official = true; }
+  }));
+  for (const p of list) if (!p.location && p.state) p.location = p.state;
+  return list;
+}
+
 export async function govPostings(now = Date.now()): Promise<GovFeed> {
   if (cache && now - cache.at < TTL) return cache.out;
   const today = new Date(now).toISOString().slice(0, 10); const warnings: string[] = []; const out: GovPosting[] = []; const sources: string[] = [];
@@ -150,7 +163,12 @@ export async function govPostings(now = Date.now()): Promise<GovFeed> {
   let fhOk = false;
   fh.forEach((r, i) => { if (r.status === "rejected") { warnings.push(`FreeHire "${qs[i]}": ${r.reason?.message}`); return; } fhOk = true; for (const raw of (r.value as any)?.data || []) { const p = fromFreeHire(raw, today); const e = p && enrich(p, strip(String(raw?.description || ""))); if (e) out.push(e); } });
   if (fhOk) sources.push("FreeHire public API (Telegram-sourced Indian notices with official links)");
-  try { for (const p of fromRss(await (await get(RSS, "application/rss+xml")).text(), today)) { const e = enrich(p, p.eligibility); if (e) out.push(e); } sources.push("SarkariMap public RSS (aggregator)"); } catch (e: any) { warnings.push(`SarkariMap RSS: ${e.message}`); }
+  try {
+    const rss = fromRss(await (await get(RSS, "application/rss+xml")).text(), today);
+    await resolveOfficial(rss);
+    for (const p of rss) { const e = enrich(p, p.eligibility); if (e) out.push(e); }
+    sources.push(`SarkariMap public RSS (aggregator; official .gov.in/.nic.in notice resolved for ${rss.filter((p) => p.official).length} of ${rss.length})`);
+  } catch (e: any) { warnings.push(`SarkariMap RSS: ${e.message}`); }
   { const cur = curatedPostings(today); for (const p of cur) { const e = enrich(p, p.eligibility); if (e) out.push(e); } if (cur.length) sources.push(`JAOS curated lesser-known official notices (checked ${CURATED_CHECKED})`); }
   const seen = new Set<string>(); const postings = out.filter((p) => { const k = `${p.title}|${p.org}|${p.lastDate}`.toLowerCase(); if (seen.has(k) || seen.has(p.id)) return false; seen.add(k); seen.add(p.id); return true; })
     .sort((a, b) => a.lastDate.localeCompare(b.lastDate) || Number(b.official) - Number(a.official)).slice(0, 300);
