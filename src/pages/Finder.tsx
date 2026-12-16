@@ -6,12 +6,13 @@ import { useLocalState } from '../lib/useLocalState';
 import { scoped } from '../lib/storage';
 import { authedFetch } from '../lib/api';
 import { today } from '../lib/utils';
-import { APPLIED_KEY, SEARCH_PROFILE_KEY, cleanSearchProfile, defaultSearchProfile, isApplied, parseAppliedCsv, type Applied, type LearnedRule, type SearchProfile } from '../lib/searchProfile';
+import { APPLIED_KEY, SEARCH_PROFILE_KEY, cleanSearchProfile, defaultSearchProfile, isApplied, parseAppliedCsv, SOURCE_PACKS, type Applied, type LearnedRule, type SearchProfile } from '../lib/searchProfile';
 import type { Job } from '../types';
 
-interface Hit { id: string; title: string; company: string; location: string; url: string; postedAt: string; source: string; description: string; score: number; reasons: string[]; flags: string[]; lesserKnown?: boolean }
+interface Verify { locationLine: string; salary: string; type: string; sponsorship: string; checkedOn: string; missing: string[] }
+interface Hit { id: string; title: string; company: string; location: string; url: string; postedAt: string; source: string; description: string; score: number; reasons: string[]; flags: string[]; lesserKnown?: boolean; verify?: Verify; needsCheck?: string[]; pack?: string }
 interface Drop { title: string; company: string; url: string; source: string; reason: string }
-interface Out { dropped?: Drop[]; jobs: Hit[]; terms: string[]; boards: string[]; steps: string[]; warnings: string[] }
+interface Out { needsCheck?: Hit[]; packNotes?: string[]; dropped?: Drop[]; jobs: Hit[]; terms: string[]; boards: string[]; steps: string[]; warnings: string[] }
 
 const csv = (a: string[]) => a.join(', ');
 const uncsv = (s: string) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
@@ -54,6 +55,25 @@ export default function Finder() {
   const exportJson = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(sp, null, 2)], { type: 'application/json' })); a.download = `search-profile-${today()}.json`; a.click(); };
   const importJson = async (f?: File) => { if (!f) return; try { setSp(cleanSearchProfile(JSON.parse(await f.text()))); setErr(''); location.reload(); } catch { setErr('That file is not a search profile.'); } };
 
+  const needs = out ? (out.needsCheck || []).filter((h) => !isApplied(h, known)) : [];
+  const card = (h: Hit) => (
+            <Card key={h.id} className="flex flex-wrap items-start gap-3 p-4 [overflow-wrap:anywhere]">
+              <div className="min-w-0 flex-1"><div className="font-medium">{h.title}</div><div className="text-sm text-muted-foreground">{h.company} · {h.location || 'location not stated'} · {h.source}{h.postedAt ? ' · ' + h.postedAt : ''}{h.pack ? ' · ' + h.pack : ''}</div>
+                {h.verify && <dl className="mt-2 grid gap-x-4 gap-y-0.5 text-xs sm:grid-cols-2" data-testid="finder-verify">
+                  <div><dt className="inline text-muted-foreground">Location (exact): </dt><dd className="inline">{h.verify.locationLine}</dd></div>
+                  <div><dt className="inline text-muted-foreground">Salary: </dt><dd className="inline">{h.verify.salary}</dd></div>
+                  <div><dt className="inline text-muted-foreground">Type: </dt><dd className="inline">{h.verify.type}</dd></div>
+                  <div><dt className="inline text-muted-foreground">Sponsorship / work auth: </dt><dd className="inline">{h.verify.sponsorship}</dd></div>
+                  <div><dt className="inline text-muted-foreground">Checked on: </dt><dd className="inline">{h.verify.checkedOn}</dd></div>
+                  {!!h.needsCheck?.length && <div className="text-danger">Needs check: {h.needsCheck.join(', ')}</div>}
+                </dl>}
+                <ul className="mt-1 text-xs text-muted-foreground" data-testid="finder-reasons">{h.reasons.map((r) => <li key={r}>✓ {r}</li>)}{h.flags.map((f) => <li key={f} className="text-danger">! {f}</li>)}</ul></div>
+              <span className="font-mono text-lg text-gold" data-testid="finder-score">{h.score}/100</span>
+              {h.lesserKnown && <Badge tone="primary">Lesser-known</Badge>}
+              <Button size="sm" onClick={() => open(h)} data-testid="finder-open">Save & open job</Button>
+              <a className="inline-flex items-center gap-1 text-sm text-primary underline" href={h.url} target="_blank" rel="noopener noreferrer">Posting <ExternalLink size={13} /></a>
+            </Card>);
+
   return (
     <>
       <PageHeader eyebrow="Your search character" title="Job finder" subtitle="Tell it who you are and what you want. It expands your titles, searches public job boards and company career sites, discovers new company boards, checks you are eligible, and ranks every job with the reasons it matches." />
@@ -80,6 +100,9 @@ export default function Finder() {
         </div>
         {list('exclusions', 'Never show jobs that mention', 'e.g. court practice, internship')}
         {list('lacks', "Licences / degrees you don't have", 'Jobs that REQUIRE one are hidden, e.g. certificate of practice, CPA')}
+        <div className="sm:col-span-2" data-testid="sp-packs"><Label hint="Optional. Each pack reads its company boards live, on top of the normal search. Location wording: Anywhere / Worldwide / Global count as open; US-only, North America-only and EU-only remote roles are hidden.">Source packs</Label>
+          <div className="grid gap-2 sm:grid-cols-2">{SOURCE_PACKS.map((pk) => <label key={pk.id} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={(sp.packs || []).includes(pk.id)} onChange={(e) => set({ packs: e.target.checked ? [...(sp.packs || []), pk.id] : (sp.packs || []).filter((x) => x !== pk.id) })} /><span>{pk.label}<span className="block text-xs text-muted-foreground">{pk.hint}</span></span></label>)}</div>
+          <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!sp.allowEU} onChange={(e) => set({ allowEU: e.target.checked })} /> Allow "EU only" remote roles</label></div>
         <div className="sm:col-span-2" data-testid="sp-rules"><Label hint="Teach the finder: hide a phrase, require context for an ambiguous word, or lower a score. No code needed.">Learned rules ({sp.rules.length})</Label>
           <ul className="mb-2 space-y-1 text-xs">{sp.rules.map((r, i) => <li key={i} className="flex items-center gap-2"><Badge tone="primary">{r.kind}</Badge><span>"{r.phrase}"{r.kind === 'needs' && r.context ? ` needs: ${r.context}` : ''}{r.note ? ` — ${r.note}` : ''}</span><button type="button" className="text-danger underline" onClick={() => set({ rules: sp.rules.filter((_, j) => j !== i) })} aria-label={`Remove rule ${r.phrase}`}>remove</button></li>)}</ul>
           <div className="grid gap-2 sm:grid-cols-[8rem_1fr_1fr_1fr_auto]">
@@ -103,18 +126,12 @@ export default function Finder() {
       {err && <p className="mb-4 text-sm text-danger" role="alert">{err}</p>}
       {out && <>
         <Card className="mb-4 text-sm" data-testid="finder-steps"><div className="label mb-2 text-muted-foreground">How these were found</div><ol className="list-decimal space-y-1 pl-5">{out.steps.map((s) => <li key={s}>{s}</li>)}</ol>{out.warnings.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Some sources were slow: {out.warnings.join(' · ')}</p>}</Card>
+        {!!out.packNotes?.length && <Card className="mb-4 text-xs text-muted-foreground" data-testid="finder-packs"><div className="label mb-1">Source packs</div><ul className="space-y-0.5">{out.packNotes.map((n) => <li key={n}>{n}</li>)}</ul></Card>}
         <div className="grid gap-3" data-testid="finder-results">
-          {shown.map((h) => (
-            <Card key={h.id} className="flex flex-wrap items-start gap-3 p-4 [overflow-wrap:anywhere]">
-              <div className="min-w-0 flex-1"><div className="font-medium">{h.title}</div><div className="text-sm text-muted-foreground">{h.company} · {h.location || 'location not stated'} · {h.source}{h.postedAt ? ` · ${h.postedAt}` : ''}</div>
-                <ul className="mt-1 text-xs text-muted-foreground" data-testid="finder-reasons">{h.reasons.map((r) => <li key={r}>✓ {r}</li>)}{h.flags.map((f) => <li key={f} className="text-danger">! {f}</li>)}</ul></div>
-              <span className="font-mono text-lg text-gold" data-testid="finder-score">{h.score}/100</span>
-              {h.lesserKnown && <Badge tone="primary">Lesser-known</Badge>}
-              <Button size="sm" onClick={() => open(h)} data-testid="finder-open">Save & open job</Button>
-              <a className="inline-flex items-center gap-1 text-sm text-primary underline" href={h.url} target="_blank" rel="noopener noreferrer">Posting <ExternalLink size={13} /></a>
-            </Card>))}
+          {shown.map(card)}
           {shown.length === 0 && <p className="text-muted-foreground">No eligible matches right now. Add synonyms, widen countries or work modes, then try again.</p>}
         </div>
+        {needs.length > 0 && <div className="mt-5" data-testid="finder-needs-check"><h2 className="mb-2 text-base font-medium">Needs check ({needs.length})</h2><p className="mb-2 text-xs text-muted-foreground">These passed your filters, but the location line or UK sponsorship could not be confirmed from the posting. Open the posting and check before applying.</p><div className="grid gap-3">{needs.map(card)}</div></div>}
         {drops.length > 0 && <details className="mt-4 text-sm" data-testid="finder-dropped"><summary className="cursor-pointer text-muted-foreground">Why {drops.length} other jobs were hidden: {Object.entries(byReason).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} (${v})`).join(' · ')}</summary>
           <ul className="mt-2 space-y-1 text-xs">{drops.slice(0, 150).map((d, i) => <li key={i}><a className="underline" href={d.url} target="_blank" rel="noopener noreferrer">{d.title}</a> · {d.company} · <span className="text-danger">{d.reason}</span></li>)}</ul></details>}
       </>}

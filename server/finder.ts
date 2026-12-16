@@ -17,6 +17,7 @@ import * as lever from "../scripts/collect/vendor/openjobs/lever.mjs";
 import * as ashby from "../scripts/collect/vendor/openjobs/ashby.mjs";
 import * as workable from "../scripts/collect/vendor/openjobs/workable.mjs";
 import * as smartrecruiters from "../scripts/collect/vendor/openjobs/smartrecruiters.mjs";
+import { readPacks, regionOnly, verify, aiRedFlag, PACK_LABELS, type Verify } from "./sourcePacks.js";
 
 const ADAPTERS: [string, any][] = [["Greenhouse", greenhouse], ["Lever", lever], ["Ashby", ashby], ["Workable", workable], ["SmartRecruiters", smartrecruiters]];
 const UA = { "user-agent": "Mozilla/5.0 (job-acquisition-os finder)", accept: "application/json" };
@@ -29,7 +30,7 @@ export async function getJson(url: string, ms = 8000, init: RequestInit = {}): P
   finally { clearTimeout(t); }
 }
 
-export interface Hit extends FoundJob { score: number; reasons: string[]; flags: string[]; discovered?: boolean; lesserKnown?: boolean }
+export interface Hit extends FoundJob { score: number; reasons: string[]; flags: string[]; discovered?: boolean; lesserKnown?: boolean; verify?: Verify; needsCheck?: string[]; pack?: string }
 
 /** Titles + synonyms -> distinct query terms (cluster expansion reused from the snapshot matcher). */
 export function queryTerms(p: SearchProfile, max = 12): string[] {
@@ -155,6 +156,9 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   else if (!j.location.trim()) flags.push("Location not stated");
   else if (sponsor) { s += 3; flags.push("Abroad: visa sponsorship / relocation mentioned"); }
   else return drop(`Abroad (${placeText.slice(0, 40)}) without visa sponsorship`);
+  const region = remote ? regionOnly(j.location, p.allowEU) : "";
+  const regionOkForMe = !!region && p.countries.some((c) => COUNTRY[c]?.test(region));
+  if (region && !regionOkForMe) return drop(`Remote restricted by location wording ("${region.slice(0, 40)}")`);
   // Gate + flag: pay floor (drop only when far below, else flag)
   const lpa = text.match(/(\d{1,2}(?:\.\d+)?)\s*(?:-|to|–)\s*(\d{1,2}(?:\.\d+)?)\s*(?:lpa|lakhs?|l p a)/i);
   const usd = text.match(/\$\s?(\d{2,3})[,k](?:\d{3})?\s*(?:-|to|–)\s*\$?\s?(\d{2,3})[,k]/i);
@@ -188,9 +192,11 @@ export async function checkLive(url: string, ms = 6000): Promise<"live" | "close
 }
 
 export interface Dropped { title: string; company: string; url: string; source: string; reason: string }
-export interface FinderOut { dropped: Dropped[]; jobs: Hit[]; terms: string[]; sources: Record<string, number>; boards: string[]; steps: string[]; warnings: string[] }
+let stepsPack = "";
+export interface FinderOut { needsCheck?: Hit[]; packNotes?: string[]; dropped: Dropped[]; jobs: Hit[]; terms: string[]; sources: Record<string, number>; boards: string[]; steps: string[]; warnings: string[] }
 
 export async function findJobs(raw: any): Promise<FinderOut> {
+  stepsPack = "";
   const p = cleanSearchProfile(raw);
   if (!p.titles.length) throw Object.assign(new Error("Add at least one target title to your search profile."), { status: 400, code: "BAD_INPUT" });
   const terms = queryTerms(p); const warnings: string[] = [];
@@ -218,12 +224,25 @@ export async function findJobs(raw: any): Promise<FinderOut> {
     return list.filter((x) => termHit(x.title || "", terms)).slice(0, 15).map((x) => mk({ id: `b:${x.detail_url || x.apply_url}`, title: x.title, company: b.company, url: x.apply_url || x.detail_url,
       source: `${b.src} board`, location: x.location || (x.remote ? "Remote" : ""), workMode: x.remote ? "remote" : "", postedAt: String(x.posted_date || "").slice(0, 10), description: strip(x.raw?.content || x.raw?.descriptionPlain || "").slice(0, 8000), discovered: true } as any));
   }))).flat();
+  const packNotes: string[] = [];
+  if (p.packs.length) {
+    const pr = await readPacks(p.packs);
+    packNotes.push(...pr.notes);
+    for (const j of pr.jobs) boardJobs.push(j);
+    stepsPack = `Source packs (${p.packs.map((x) => PACK_LABELS[x]).join(", ")}): read ${pr.jobs.length} postings live from the pack boards.`;
+  }
   const seen = new Set<string>(); const hits: Hit[] = []; const dropped: Dropped[] = [];
   const dropIt = (j: FoundJob, reason: string) => dropped.push({ title: j.title, company: j.company, url: j.url, source: j.source, reason });
   for (const j of [...boardJobs, ...pool]) {
     const k = `${norm(j.title)}|${norm(j.company)}`; if (!j.url || seen.has(k)) continue; seen.add(k);
-    const v = judgeJob(j, p, terms);
-    if ("drop" in v) { if (v.drop !== "Title is not one of your target roles") dropIt(j, v.drop); } else hits.push(v);
+    const pack = (j as any).pack as string | undefined;
+    const red = p.packs.includes("aitrain") ? aiRedFlag(j) : "";
+    const v: Verdict = red ? { drop: `AI-training red flag: ${red}` } : judgeJob(j, p, terms);
+    if ("drop" in v) { if (v.drop !== "Title is not one of your target roles") dropIt(j, v.drop); continue; }
+    const vf = verify(j);
+    if (pack === "ukboards" || /united kingdom|\buk\b|london/i.test(j.location)) { vf.sponsorship = vf.sponsorship === "Not stated" ? "Not verified: check the UK Register of Licensed Sponsors (gov.uk)" : vf.sponsorship + " (UK: confirm on the Register of Licensed Sponsors)"; vf.missing.push("UK sponsorship (register not checked by the app)"); }
+    v.verify = vf; v.needsCheck = vf.missing; if (pack) v.pack = PACK_LABELS[pack as keyof typeof PACK_LABELS];
+    hits.push(v);
   }
   hits.sort((a, b) => b.score - a.score);
   // Live check on the top aggregator results (company-board results were just read live).
@@ -231,9 +250,11 @@ export async function findJobs(raw: any): Promise<FinderOut> {
   live.forEach((st, i) => { if (st === "unknown") hits[i].flags.push("Could not re-check that the posting is live"); });
   for (let i = live.length - 1; i >= 0; i--) if (live[i] === "closed") { dropIt(hits[i], "Posting is closed or removed"); hits.splice(i, 1); }
   const sources: Record<string, number> = {}; for (const h of hits) sources[h.source] = (sources[h.source] || 0) + 1;
-  return { dropped: dropped.slice(0, 150), jobs: hits.slice(0, 80), terms, sources, boards: boards.map((b) => `${b.src}: ${b.company}`), warnings: warnings.slice(0, 8), steps: [
+  const needsCheck = hits.filter((h) => h.needsCheck?.length);
+  return { needsCheck: needsCheck.slice(0, 40), packNotes: packNotes.slice(0, 30), dropped: dropped.slice(0, 150), jobs: hits.filter((h) => !h.needsCheck?.length).slice(0, 80), terms, sources, boards: boards.map((b) => `${b.src}: ${b.company}`), warnings: warnings.slice(0, 8), steps: [
     `Expanded ${p.titles.length} titles + ${p.synonyms.length} synonyms into ${terms.length} search terms.`,
     `Searched ${remoteOk ? "Workable, Himalayas, Jobicy, Remotive, " : ""}FreeHire, Remote OK and the company-career-site snapshot (Workday, Greenhouse, Lever, Ashby, SmartRecruiters…): ${pool.length} postings.`,
     `Discovered ${boards.length} company job boards from those results and read them live: ${boardJobs.length} matching roles.`,
+    ...(stepsPack ? [stepsPack] : []),
     `Kept ${hits.length}; hid ${dropped.length} relevant-looking jobs that failed a gate (location / work authorisation, licence or degree, level, pay, learned rules, closed posting). Ranked by title, skills, level, location, shift, pay and freshness.`] };
 }
