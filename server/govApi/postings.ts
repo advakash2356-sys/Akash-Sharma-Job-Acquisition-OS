@@ -1,6 +1,6 @@
-import { ApiError } from "../../server/handlers.js";
-import { govPostings } from "../../server/govPostings.js";
-import { checkOrigin, clientIp } from "../../server/guard.js";
+import { ApiError } from "../handlers.js";
+import { govPostings } from "../govPostings.js";
+import { checkOrigin, clientIp } from "../guard.js";
 
 /**
  * Public, read-only list of live government postings (no sign-in, no personal data). Akash Sync Agent.
@@ -20,11 +20,18 @@ export function postingsLimit(ip: string, now = Date.now()) {
   list.push(now); hits.set(ip, list);
   if (hits.size > 2000) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW)) hits.delete(k);
 }
-export default async function handler(req: any, res: any) {
+/** Only the route's own [action] segment (and Vercel's preview share token) may appear in the query; anything else is refused. */
+export function extraQuery(url: string | undefined): boolean {
+  const q = String(url || "").split("?")[1];
+  if (!q) return false;
+  return [...new URLSearchParams(q).keys()].some((k) => k !== "action" && k !== "_vercel_share");
+}
+
+export async function postingsHandler(req: any, res: any) {
   res.setHeader("Vary", "Origin");
   if (req.method !== "GET") return res.status(405).json({ error: "GET only" });
   try {
-    if (String(req.url || "").includes("?")) throw new ApiError(400, "This endpoint takes no query parameters.", "BAD_QUERY");
+    if (extraQuery(req.url)) throw new ApiError(400, "This endpoint takes no query parameters.", "BAD_QUERY");
     checkOrigin(req.headers); postingsLimit(clientIp(req.headers, req.socket?.remoteAddress));
     res.setHeader("Cache-Control", "private, no-store"); // no CDN cache: every request passes the firewall limit; upstream is still cached 30 min in govPostings()
     res.status(200).json(await govPostings());

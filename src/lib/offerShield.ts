@@ -144,3 +144,30 @@ export function payRefreshNotice(prev: PaySide, kind: 'type' | 'new' | 'append')
   if (kind === 'new' && (prev.ctcEdited || prev.variableEdited)) return 'CTC and variable were refreshed from the new letter.';
 }
 export const DISCLAIMER = 'Information, not legal advice. Rules-based reading in your browser can miss or misread clauses. For a binding view, ask a qualified professional of your choice.';
+
+/** Variable pay % must be 0 to 100. Returns the clamped number and a message when the typed value was out of range (t488u). */
+export function clampPct(v: string): { pct: number; error: string } {
+  const n = Number(v); if (v.trim() === '' || !Number.isFinite(n)) return { pct: 0, error: v.trim() ? 'Enter a number from 0 to 100.' : '' };
+  if (n > 100) return { pct: 100, error: 'Variable pay can be at most 100% of CTC. Using 100% until you fix it.' };
+  if (n < 0) return { pct: 0, error: 'Variable pay cannot be negative. Using 0%.' };
+  return { pct: n, error: '' };
+}
+export interface OfferFacts { ctc?: number; basicPct?: number; basicAmount?: number; employerPf?: number; gratuity?: number; variablePct?: number; joiningBonus?: number; retentionBonus?: number; warnings: string[] }
+const money = (s: string) => { const m = s.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|lpa|l\b|crores?|cr\b|k\b)?/i); if (!m) return undefined; const n = Number(m[1]), u = (m[2] || '').toLowerCase(); return Math.round(/^(lakh|lac|lpa|l)/.test(u) ? n * 1e5 : /^(crore|cr)/.test(u) ? n * 1e7 : /^k/.test(u) ? n * 1e3 : n); };
+const OAMT = '(?:rs\\.?|inr|\u20b9)?\\s*([\\d,]+(?:\\.\\d+)?\\s*(?:lakhs?|lacs?|lpa|crores?|cr|k)?)';
+const grab = (t: string, label: string) => { const m = t.match(new RegExp(label + '[^\\d\\n%]{0,40}' + OAMT, 'i')); return m ? money(m[1]) : undefined; }; // nosemgrep: detect-non-literal-regexp -- fixed labels only
+/** Deterministic offer-letter parser (no AI, no network): CTC, Basic % or amount, employer PF, gratuity, variable %, joining / retention bonus, plus bonus clawback warnings. */
+export function parseOfferText(text: string): OfferFacts {
+  const t = text.replace(/\s+/g, ' '); const out: OfferFacts = { warnings: [] };
+  const c = findCtc(text); if (c) out.ctc = c;
+  const bp = t.match(/basic(?: salary| pay)?[^%\d]{0,30}(\d{1,2}(?:\.\d+)?)\s*%/i); if (bp) out.basicPct = Number(bp[1]); else { const b = grab(t, 'basic(?: salary| pay)?'); if (b) out.basicAmount = b; }
+  const pf = grab(t, "employer(?:'s)?\\s*(?:contribution to\\s*)?(?:pf|provident fund)"); if (pf) out.employerPf = pf;
+  const g = grab(t, 'gratuity'); if (g) out.gratuity = g;
+  const v = findVariablePct(text); if (v != null) out.variablePct = v;
+  const jb = grab(t, '(?:joining|sign[- ]?on) bonus'); if (jb) out.joiningBonus = jb;
+  const rb = grab(t, 'retention bonus'); if (rb) out.retentionBonus = rb;
+  const claw = /claw ?back|repa(y|id)|refund|recover/i.test(t);
+  if ((out.joiningBonus || /joining bonus|sign[- ]?on bonus/i.test(t)) && claw) out.warnings.push('Joining bonus can be clawed back: check how many months you must stay and whether repayment is pro-rata.');
+  if ((out.retentionBonus || /retention bonus/i.test(t))) out.warnings.push('Retention bonus is paid only if you stay; do not count it as fixed pay.');
+  return out;
+}

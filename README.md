@@ -121,6 +121,7 @@ Full guide: `docs/FEEDBACK_SETUP.md`. Search Console and Bing: `docs/SEO_SETUP.m
   - and others.
 
   Authors and licence texts: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+  Code libraries are MIT/Apache-2.0/BSD/ISC; the four self-hosted typefaces (Fraunces, Geist, Geist Mono, Instrument Serif) are SIL OFL-1.1 and credited there. GSAP was removed (non-listed licence).
 - The app shows **"Made by Akash Sync Agent"** in the footer, the sidebar, the About page and, optionally, in exported files.
 
 More docs: `docs/PROMISE_AUDIT.md` (each landing claim and its status), `docs/LEGAL_COPY_AUDIT.md`, `docs/FREEHIRE.md`, `DESIGN.md`.
@@ -137,3 +138,12 @@ Upload or paste a CV (or pick a role) and JAOS finds and ranks jobs with **no AP
 - **Government tiers:** postgraduates, professionals and anyone with 5+ years of experience don't see peon, MTS, clerk or Group C/D clerical posts unless they tick "Show all levels".
 
 Credits: outscal/OpenJobs and career-ops-hq/career-ops (MIT), srbhr/Resume-Matcher (Apache-2.0), lucaong/minisearch (MIT). See NOTICE. Akash Sync Agent.
+
+
+## Government jobs: official-source ingest (t488u)
+- `scripts/gov-ingest/` reads the official listing pages in `sources.ts` (UPSC, SSC, IBPS, RRB, NTA, NCS, Employment News, district court S3WaaS pages, Delhi and Punjab & Haryana High Courts, Department of Legal Affairs, NTPC, ONGC, POWERGRID, AIIMS New Delhi, IIT Delhi, NIT Tiruchirappalli, ISRO) plus SarkariMap RSS as a fallback. It respects robots.txt, sends an identifying User-Agent, makes one request per page and pauses between sources.
+- It keeps only notices that read as open calls with a future date, drops results, admit cards, answer keys and revised exam dates, decodes HTML entities in titles and URLs, and checks every link (HEAD then GET, 5 s). 404, 410 and 5xx links are quarantined. Output: `data/gov-postings.json` on the `gov-data` branch.
+- Schedule: Vercel cron calls `/api/gov/ingest` daily at 00:30 UTC (06:00 IST), in the Mumbai (bom1) region, with `Authorization: Bearer CRON_SECRET` (set CRON_SECRET in Vercel project env; the endpoint returns 503 until it is set). Optional secondary trigger: `docs/workflows/gov-ingest.yml` pings the same endpoint; copy it to `.github/workflows/` and add the CRON_SECRET repo secret.
+- `server/govPostings.ts` merges that snapshot with FreeHire, SarkariMap and the curated list. "Official link only" hides aggregator-only links.
+- /gov-jobs "Match against my resume" uses the resume saved in this browser (or a pasted/uploaded one) and maps it to government cadres (`src/lib/gov/resumeMatch.ts`). Each card says why it matched.
+

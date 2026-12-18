@@ -37,7 +37,7 @@ export default function GovJobs() {
       {!prov.live ? <><CountryComingSoon p={prov} /><p className="text-xs text-muted-foreground">{CREDIT}</p></> : <>
       <p className="mb-5 rounded-2xl border border-border bg-muted/50 px-4 py-3 text-sm" data-testid="gov-disclaimer"><b>Check the official notification before you apply.</b> {DISCLAIMER}</p>
       {app && (app.targetRoles || app.skills || app.headline) && <p className="mb-2 text-xs text-muted-foreground" data-testid="gov-shared">Using your JAOS job-search profile{app.targetRoles ? <> (roles: <b>{app.targetRoles.slice(0, 80)}</b>)</> : null} to rank these postings, the same as your other job suggestions. Experience, degree and state below were filled from it where empty; change them any time. Saved only in your browser.</p>}
-      <GovPostings homeState={p.state} profile={p} keywords={kws} />
+      <GovPostings homeState={p.state} profile={p} keywords={kws} resumeText={app?.resumeText || ''} />
       <SourceDirectory p={prov} />
       <LocalNote onClear={() => { clearPersisted('jaos_gov_profile', 'jaos_gov_postings_filter', 'jaos_gov_postings_ack', 'jaos_gov_country'); location.reload(); }} />
       <div className="mb-5"><ConsentBoxes where="gov-jobs" /></div>

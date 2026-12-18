@@ -1,0 +1,16 @@
+# TO ENABLE: copy this file to .github/workflows/gov-ingest.yml (the bot token cannot write workflow files; needs the GitHub "workflow" scope),
+# and add repository secret CRON_SECRET with the same value as the Vercel env var. Secondary trigger only: the ingest itself runs in the
+# Vercel function api/gov/ingest (Mumbai, bom1) so official sites see an Indian IP. The daily Vercel cron is the primary trigger. Akash Sync Agent.
+name: gov-ingest
+on:
+  schedule: [{ cron: "23 12 * * *" }]
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call the bom1 ingest endpoint
+        env: { CRON_SECRET: "${{ secrets.CRON_SECRET }}" }
+        run: curl -fsS -m 90 -H "Authorization: Bearer $CRON_SECRET" https://akash-sharma-job-acquisition-os.vercel.app/api/gov/ingest -o /dev/null
