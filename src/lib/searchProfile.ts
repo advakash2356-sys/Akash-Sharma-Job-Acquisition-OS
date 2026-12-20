@@ -15,19 +15,22 @@ export interface SearchProfile {
   packs: SourcePack[];
   /** Location wording rule: allow "EU only" remote roles (default false). */
   allowEU: boolean;
+  /** Hide postings older than this many days (default 60; 0 = no age limit). */
+  maxAgeDays: number;
 }
-export type SourcePack = 'wfa' | 'highpay' | 'ukboards' | 'aitrain';
+export type SourcePack = 'wfa' | 'highpay' | 'ukboards' | 'aitrain' | 'atsboards';
 export const SOURCE_PACKS: { id: SourcePack; label: string; hint: string }[] = [
   { id: 'wfa', label: 'Work-from-anywhere companies', hint: 'Supabase, Oyster, Buffer, Zapier, Canonical, Chess.com, Deel' },
   { id: 'highpay', label: 'Remote high-pay companies', hint: 'Wikimedia, Algolia, Elastic, Mural, Kalepa' },
   { id: 'ukboards', label: 'UK startup boards (sponsor check)', hint: 'YC public legal list; Wellfound, Welcome to the Jungle, WorkInStartups by hand' },
   { id: 'aitrain', label: 'AI training platforms (red-flag filter)', hint: 'Appen, Scale AI, Invisible, Mercor boards; hides fee / DM-only listings' },
+  { id: 'atsboards', label: 'SmartRecruiters & Workable company boards', hint: 'Turner & Townsend, Freshworks, PhonePe, NielsenIQ, PriceLabs, Innovaccer and more; cached for the day' },
 ];
 /** drop: hide a job that mentions `phrase`. needs: if `phrase` appears, the description must also mention one of `context`
  *  (comma separated) or the job is hidden (ambiguous terms like CLM). penalty: lower the score and flag it. */
 export interface LearnedRule { kind: 'drop' | 'needs' | 'penalty'; phrase: string; context?: string; note?: string }
 export const SEARCH_PROFILE_KEY = 'jaos_search_profile_v1';
-export const EMPTY_SEARCH_PROFILE: SearchProfile = { titles: [], synonyms: [], skills: [], seniority: '', years: 0, modes: ['remote', 'hybrid', 'onsite'], locations: [], countries: ['IN'], shift: 'any', salaryFloor: 0, currency: 'INR', needsVisa: false, needsRelocation: false, exclusions: [], preferStartups: true, lacks: [], rules: [], packs: [], allowEU: false };
+export const EMPTY_SEARCH_PROFILE: SearchProfile = { titles: [], synonyms: [], skills: [], seniority: '', years: 0, modes: ['remote', 'hybrid', 'onsite'], locations: [], countries: ['IN'], shift: 'any', salaryFloor: 0, currency: 'INR', needsVisa: false, needsRelocation: false, exclusions: [], preferStartups: true, lacks: [], rules: [], packs: [], allowEU: false, maxAgeDays: 60 };
 
 /** Akash's own profile (legal/contract ops, ~9 yrs, remote India + US shift first, Delhi NCR, abroad only with visa+relocation, floor ₹20 LPA). */
 export const AKASH_SEARCH_PROFILE: SearchProfile = {
@@ -39,7 +42,7 @@ export const AKASH_SEARCH_PROFILE: SearchProfile = {
   exclusions: ['court practice', 'intern', 'internship'],
   preferStartups: true,
   lacks: ['certificate of practice', 'practising certificate', 'COP', 'licensed attorney', 'admitted to the bar', 'bar admission', 'J.D.', 'JD', 'active bar', 'bar membership', 'B.Tech', 'engineering degree', 'chartered accountant', 'CPA', 'company secretary', 'valid passport'],
-  packs: [], allowEU: false,
+  packs: [], allowEU: false, maxAgeDays: 60,
   rules: [
     { kind: 'needs', phrase: 'CLM', context: 'contract, agreement, redline, legal, negotiat, clause', note: 'CLM here is not contract lifecycle management' },
     { kind: 'drop', phrase: 'customer lifecycle', note: 'Customer lifecycle marketing, not contracts' },
@@ -81,8 +84,9 @@ export function cleanSearchProfile(raw: any): SearchProfile {
     salaryFloor: Math.max(0, Number(r.salaryFloor) || 0), currency: pick(r.currency, ['INR', 'USD', 'GBP', 'EUR'] as const, 'INR'),
     needsVisa: r.needsVisa === true, needsRelocation: r.needsRelocation === true, exclusions: list(r.exclusions, 25, 60), preferStartups: r.preferStartups !== false,
     lacks: list(r.lacks, 25, 60),
-    packs: [...new Set(list(r.packs, 4, 12))].filter((x): x is SourcePack => ['wfa', 'highpay', 'ukboards', 'aitrain'].includes(x)),
+    packs: [...new Set(list(r.packs, 5, 12))].filter((x): x is SourcePack => ['wfa', 'highpay', 'ukboards', 'aitrain', 'atsboards'].includes(x)),
     allowEU: r.allowEU === true,
+    maxAgeDays: r.maxAgeDays === undefined || r.maxAgeDays === null || r.maxAgeDays === '' || !Number.isFinite(Number(r.maxAgeDays)) ? 60 : Math.max(0, Math.min(365, Math.round(Number(r.maxAgeDays)))),
     rules: (Array.isArray(r.rules) ? r.rules : []).slice(0, 40).map((x: any) => ({ kind: pick(x?.kind, ['drop', 'needs', 'penalty'] as const, 'drop'), phrase: String(x?.phrase ?? '').trim().slice(0, 60), context: String(x?.context ?? '').trim().slice(0, 200), note: String(x?.note ?? '').trim().slice(0, 120) })).filter((x: LearnedRule) => x.phrase),
   };
 }

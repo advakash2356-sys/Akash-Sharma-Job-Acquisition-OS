@@ -7,14 +7,16 @@ import { getJson } from "./finder.js";
 import type { FoundJob } from "./jobsSearch.js";
 import * as greenhouse from "../scripts/collect/vendor/openjobs/greenhouse.mjs";
 import * as ashby from "../scripts/collect/vendor/openjobs/ashby.mjs";
+import { ATS_BOARDS, readAtsBoard, fillSrDetails } from "./atsBoards.js";
 
-export type PackId = "wfa" | "highpay" | "ukboards" | "aitrain";
-export const PACK_IDS: PackId[] = ["wfa", "highpay", "ukboards", "aitrain"];
+export type PackId = "wfa" | "highpay" | "ukboards" | "aitrain" | "atsboards";
+export const PACK_IDS: PackId[] = ["wfa", "highpay", "ukboards", "aitrain", "atsboards"];
 export const PACK_LABELS: Record<PackId, string> = {
   wfa: "Work-from-anywhere companies",
   highpay: "Remote high-pay companies",
   ukboards: "UK startup boards (sponsor check)",
   aitrain: "AI training platforms (red-flag filter)",
+  atsboards: "SmartRecruiters & Workable company boards",
 };
 type Board = { company: string; ats: "gh" | "ashby" | "rippling" | "deel"; slug: string };
 /** Public boards verified live on 17 Dec 2026. Sources without a public feed are listed in PACK_MANUAL. */
@@ -30,6 +32,7 @@ export const PACK_BOARDS: Record<PackId, Board[]> = {
     { company: "Elastic", ats: "gh", slug: "elastic" }, { company: "Mural", ats: "ashby", slug: "mural" }, { company: "Kalepa", ats: "gh", slug: "kalepa" },
   ],
   ukboards: [],
+  atsboards: [],
   aitrain: [
     { company: "Appen", ats: "gh", slug: "appen" }, { company: "Scale AI", ats: "gh", slug: "scaleai" },
     { company: "Invisible Technologies", ats: "gh", slug: "invisible" }, { company: "Mercor", ats: "ashby", slug: "mercor" },
@@ -110,13 +113,17 @@ async function readYcLegal(): Promise<FoundJob[]> {
 
 export interface PackRead { jobs: (FoundJob & { pack: PackId })[]; notes: string[] }
 /** Read every board of the chosen packs live. Failures become notes, never errors. */
-export async function readPacks(packs: PackId[]): Promise<PackRead> {
+export async function readPacks(packs: PackId[], titleOk: (title: string) => boolean = () => true): Promise<PackRead> {
   const notes: string[] = []; const jobs: (FoundJob & { pack: PackId })[] = [];
   const tasks: Promise<void>[] = [];
   for (const p of packs) {
     for (const b of PACK_BOARDS[p]) tasks.push(readBoard(b).then((js) => { for (const j of js) jobs.push({ ...j, pack: p }); notes.push(`${PACK_LABELS[p]}: ${b.company} ${js.length} postings`); })
       .catch((e) => { notes.push(`${b.company}: could not read (${e?.message || e})`); }));
     if (p === "ukboards") tasks.push(readYcLegal().then((js) => { for (const j of js) jobs.push({ ...j, pack: p }); notes.push(`UK startup boards: YC legal list ${js.length} postings`); }).catch((e) => { notes.push(`YC jobs: could not read (${e?.message || e})`); }));
+    if (p === "atsboards") for (const b of ATS_BOARDS) tasks.push(readAtsBoard(b).then(async (js) => {
+      if (b.ats === "smartrecruiters") await fillSrDetails(js, titleOk);
+      for (const j of js) jobs.push({ ...j, pack: p }); notes.push(PACK_LABELS[p] + ": " + b.company + " (" + b.ats + ") " + js.length + " postings");
+    }).catch((e) => { notes.push(b.company + ": could not read (" + (e?.message || e) + ")"); }));
     const manual = PACK_MANUAL[p]; if (manual?.length) notes.push(`${PACK_LABELS[p]}: check by hand (no public feed): ${manual.join(", ")}`);
   }
   await Promise.all(tasks);

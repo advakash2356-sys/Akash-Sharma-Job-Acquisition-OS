@@ -18,6 +18,7 @@ import * as ashby from "../scripts/collect/vendor/openjobs/ashby.mjs";
 import * as workable from "../scripts/collect/vendor/openjobs/workable.mjs";
 import * as smartrecruiters from "../scripts/collect/vendor/openjobs/smartrecruiters.mjs";
 import { readPacks, regionOnly, verify, aiRedFlag, PACK_LABELS, type Verify } from "./sourcePacks.js";
+import { cacheStats, dailyCached } from "./atsBoards.js";
 
 const ADAPTERS: [string, any][] = [["Greenhouse", greenhouse], ["Lever", lever], ["Ashby", ashby], ["Workable", workable], ["SmartRecruiters", smartrecruiters]];
 const UA = { "user-agent": "Mozilla/5.0 (job-acquisition-os finder)", accept: "application/json" };
@@ -174,7 +175,7 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   if (yrs && p.years && yrs > p.years + 3) { s -= 8; flags.push(`Asks ${yrs}+ years`); }
   if (p.shift === "us" && /\b(us|est|pst|cst|eastern|pacific|night) ?(shift|time|hours|timezone)|overlap with (the )?us|us (clients|hours)/i.test(text)) { s += 5; reasons.push("US-shift / US hours"); }
   const age = j.postedAt ? (today.getTime() - Date.parse(j.postedAt)) / 864e5 : NaN;
-  if (age <= 14) { s += 5; reasons.push(`Posted ${j.postedAt}`); } else if (age > 60) return drop(`Old posting (${j.postedAt})`); else if (age > 45) { s -= 5; flags.push("Older than 45 days"); }
+  if (age <= 14) { s += 5; reasons.push(`Posted ${j.postedAt}`); } else if (p.maxAgeDays > 0 && age > p.maxAgeDays) return drop(`Older than ${p.maxAgeDays} days (${j.postedAt})`); else if (age > 45) { s -= 5; flags.push("Older than 45 days"); }
   const lesserKnown = STARTUP_SRC.test(j.source) || (j as any).discovered;
   if (p.preferStartups && lesserKnown) { s += 3; reasons.push("Lesser-known / startup board"); }
   return { ...j, score: Math.max(0, Math.min(100, s)), reasons, flags, lesserKnown };
@@ -197,6 +198,7 @@ export interface FinderOut { needsCheck?: Hit[]; packNotes?: string[]; dropped: 
 
 export async function findJobs(raw: any): Promise<FinderOut> {
   stepsPack = "";
+  const cache0 = { ...cacheStats };
   const p = cleanSearchProfile(raw);
   if (!p.titles.length) throw Object.assign(new Error("Add at least one target title to your search profile."), { status: 400, code: "BAD_INPUT" });
   const terms = queryTerms(p); const warnings: string[] = [];
@@ -220,16 +222,16 @@ export async function findJobs(raw: any): Promise<FinderOut> {
   const boardJobs = (await Promise.all(boards.map(async (b) => {
     // Greenhouse lists omit descriptions unless asked; the gates need them (location / work-authorisation lines).
     const h = b.src === "Greenhouse" && b.h?.apiUrl && !/content=true/.test(b.h.apiUrl) ? { ...b.h, apiUrl: `${b.h.apiUrl}?content=true` } : b.h;
-    const list: any[] = await b.a.fetchJobs(h, ctx).catch(() => []);
+    const list: any[] = await dailyCached(`disc:${b.src}:${h?.apiUrl || h?.apiBase || h?.slug || b.company}`, async () => (await b.a.fetchJobs(h, ctx).catch(() => [])) as any[]);
     return list.filter((x) => termHit(x.title || "", terms)).slice(0, 15).map((x) => mk({ id: `b:${x.detail_url || x.apply_url}`, title: x.title, company: b.company, url: x.apply_url || x.detail_url,
       source: `${b.src} board`, location: x.location || (x.remote ? "Remote" : ""), workMode: x.remote ? "remote" : "", postedAt: String(x.posted_date || "").slice(0, 10), description: strip(x.raw?.content || x.raw?.descriptionPlain || "").slice(0, 8000), discovered: true } as any));
   }))).flat();
   const packNotes: string[] = [];
   if (p.packs.length) {
-    const pr = await readPacks(p.packs);
+    const pr = await readPacks(p.packs, (t) => termHit(t, terms) || !!coreTitleHit(t, [...p.titles, ...p.synonyms]));
     packNotes.push(...pr.notes);
     for (const j of pr.jobs) boardJobs.push(j);
-    stepsPack = `Source packs (${p.packs.map((x) => PACK_LABELS[x]).join(", ")}): read ${pr.jobs.length} postings live from the pack boards.`;
+    stepsPack = `Source packs (${p.packs.map((x) => PACK_LABELS[x]).join(", ")}): read ${pr.jobs.length} postings from the pack boards (${cacheStats.hits - cache0.hits} board reads reused from today's cache, ${cacheStats.misses - cache0.misses} fetched live).`;
   }
   const seen = new Set<string>(); const hits: Hit[] = []; const dropped: Dropped[] = [];
   const dropIt = (j: FoundJob, reason: string) => dropped.push({ title: j.title, company: j.company, url: j.url, source: j.source, reason });
