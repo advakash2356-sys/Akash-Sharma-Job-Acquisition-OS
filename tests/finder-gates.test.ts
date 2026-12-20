@@ -24,7 +24,10 @@ test("required licence the profile lacks is dropped; a mention is only flagged",
 });
 test("junior roles, 6-day weeks and far-below pay are dropped; slightly low pay is flagged", () => {
   assert.match(why({ title: "Contracts Manager Intern" }), /exclusions|level/);
-  assert.match(why({ description: "Work 6 days a week from office." }), /5 working days/);
+  const wf: any = judgeJob(job({ description: "Work 6 days a week from office." }) as any, P, ["contracts manager"], T);
+  assert.ok(!wf.drop && wf.flags.some((f: string) => /Sunday schedule; pay not listed/.test(f))); // Akash: high-pay Sunday rule on, pay unknown -> kept with a flag
+  const wk: any = judgeJob(job({ description: "Work 6 days a week from office." }) as any, { ...P, sundayHighPay: false }, ["contracts manager"], T);
+  assert.match(wk.drop, /4-5 day week/);
   assert.match(why({ description: "CTC 5-8 LPA" }), /far below/);
   const v: any = judgeJob(job({ description: "CTC 14-18 LPA" }) as any, P, ["contracts manager"], T);
   assert.ok(v.flags.some((f: string) => /below your floor/.test(f)));

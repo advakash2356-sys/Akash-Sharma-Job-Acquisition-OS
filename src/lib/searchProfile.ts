@@ -17,6 +17,14 @@ export interface SearchProfile {
   allowEU: boolean;
   /** Hide postings older than this many days (default 60; 0 = no age limit). */
   maxAgeDays: number;
+  /** Relocate to any other city in India for on-site / hybrid roles (undefined = follow needsRelocation). */
+  relocateIndia?: boolean;
+  /** Abroad roles that explicitly offer visa sponsorship / relocation support (undefined = follow needsVisa). Pakistan is always excluded. */
+  relocateAbroad?: boolean;
+  /** Open to 6-7 day / Sunday schedules when the posted pay reaches sundayMinLpa (default false: 4-5 day weeks only). */
+  sundayHighPay: boolean;
+  /** Pay (LPA) from which Sunday / 6-7 day schedules are acceptable. */
+  sundayMinLpa: number;
 }
 export type SourcePack = 'wfa' | 'highpay' | 'ukboards' | 'aitrain' | 'atsboards';
 export const SOURCE_PACKS: { id: SourcePack; label: string; hint: string }[] = [
@@ -30,7 +38,7 @@ export const SOURCE_PACKS: { id: SourcePack; label: string; hint: string }[] = [
  *  (comma separated) or the job is hidden (ambiguous terms like CLM). penalty: lower the score and flag it. */
 export interface LearnedRule { kind: 'drop' | 'needs' | 'penalty'; phrase: string; context?: string; note?: string }
 export const SEARCH_PROFILE_KEY = 'jaos_search_profile_v1';
-export const EMPTY_SEARCH_PROFILE: SearchProfile = { titles: [], synonyms: [], skills: [], seniority: '', years: 0, modes: ['remote', 'hybrid', 'onsite'], locations: [], countries: ['IN'], shift: 'any', salaryFloor: 0, currency: 'INR', needsVisa: false, needsRelocation: false, exclusions: [], preferStartups: true, lacks: [], rules: [], packs: [], allowEU: false, maxAgeDays: 60 };
+export const EMPTY_SEARCH_PROFILE: SearchProfile = { titles: [], synonyms: [], skills: [], seniority: '', years: 0, modes: ['remote', 'hybrid', 'onsite'], locations: [], countries: ['IN'], shift: 'any', salaryFloor: 0, currency: 'INR', needsVisa: false, needsRelocation: false, exclusions: [], preferStartups: true, lacks: [], rules: [], packs: [], allowEU: false, maxAgeDays: 60, relocateIndia: false, relocateAbroad: false, sundayHighPay: false, sundayMinLpa: 45 };
 
 /** Akash's own profile (legal/contract ops, ~9 yrs, remote India + US shift first, Delhi NCR, abroad only with visa+relocation, floor ₹20 LPA). */
 export const AKASH_SEARCH_PROFILE: SearchProfile = {
@@ -42,7 +50,7 @@ export const AKASH_SEARCH_PROFILE: SearchProfile = {
   exclusions: ['court practice', 'intern', 'internship'],
   preferStartups: true,
   lacks: ['certificate of practice', 'practising certificate', 'COP', 'licensed attorney', 'admitted to the bar', 'bar admission', 'J.D.', 'JD', 'active bar', 'bar membership', 'B.Tech', 'engineering degree', 'chartered accountant', 'CPA', 'company secretary', 'valid passport'],
-  packs: [], allowEU: false, maxAgeDays: 60,
+  packs: ['atsboards'], allowEU: false, maxAgeDays: 60, relocateIndia: true, relocateAbroad: true, sundayHighPay: true, sundayMinLpa: 45,
   rules: [
     { kind: 'needs', phrase: 'CLM', context: 'contract, agreement, redline, legal, negotiat, clause', note: 'CLM here is not contract lifecycle management' },
     { kind: 'drop', phrase: 'customer lifecycle', note: 'Customer lifecycle marketing, not contracts' },
@@ -86,6 +94,10 @@ export function cleanSearchProfile(raw: any): SearchProfile {
     lacks: list(r.lacks, 25, 60),
     packs: [...new Set(list(r.packs, 5, 12))].filter((x): x is SourcePack => ['wfa', 'highpay', 'ukboards', 'aitrain', 'atsboards'].includes(x)),
     allowEU: r.allowEU === true,
+    relocateIndia: typeof r.relocateIndia === 'boolean' ? r.relocateIndia : r.needsRelocation === true,
+    relocateAbroad: typeof r.relocateAbroad === 'boolean' ? r.relocateAbroad : r.needsVisa === true,
+    sundayHighPay: r.sundayHighPay === true,
+    sundayMinLpa: Number(r.sundayMinLpa) > 0 ? Math.min(500, Number(r.sundayMinLpa)) : 45,
     maxAgeDays: r.maxAgeDays === undefined || r.maxAgeDays === null || r.maxAgeDays === '' || !Number.isFinite(Number(r.maxAgeDays)) ? 60 : Math.max(0, Math.min(365, Math.round(Number(r.maxAgeDays)))),
     rules: (Array.isArray(r.rules) ? r.rules : []).slice(0, 40).map((x: any) => ({ kind: pick(x?.kind, ['drop', 'needs', 'penalty'] as const, 'drop'), phrase: String(x?.phrase ?? '').trim().slice(0, 60), context: String(x?.context ?? '').trim().slice(0, 200), note: String(x?.note ?? '').trim().slice(0, 120) })).filter((x: LearnedRule) => x.phrase),
   };

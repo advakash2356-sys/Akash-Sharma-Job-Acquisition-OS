@@ -31,7 +31,7 @@ export async function getJson(url: string, ms = 8000, init: RequestInit = {}): P
   finally { clearTimeout(t); }
 }
 
-export interface Hit extends FoundJob { score: number; reasons: string[]; flags: string[]; discovered?: boolean; lesserKnown?: boolean; verify?: Verify; needsCheck?: string[]; pack?: string }
+export interface Hit extends FoundJob { score: number; reasons: string[]; flags: string[]; badges?: string[]; discovered?: boolean; lesserKnown?: boolean; verify?: Verify; needsCheck?: string[]; pack?: string }
 
 /** Titles + synonyms -> distinct query terms (cluster expansion reused from the snapshot matcher). */
 export function queryTerms(p: SearchProfile, max = 12): string[] {
@@ -84,6 +84,7 @@ export const matchTitle = (t: string) => norm(String(t).replace(/\([^)]*\)|\[[^\
 const termHit = (title: string, terms: string[]) => { const t = matchTitle(title); return terms.some((q) => { const w = norm(q).split(" ").filter((x) => x.length > 2); return w.length && w.every((x) => t.includes(x.replace(/s$/, ""))); }); };
 
 const IN_PLACE = /india|\bind\b|delhi|ncr|gurgaon|gurugram|noida|bengaluru|bangalore|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad|jaipur|apac|asia|anywhere|worldwide|global/i;
+const INDIA_CITY = /india|\bind\b|delhi|ncr|gurgaon|gurugram|noida|bengaluru|bangalore|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad|jaipur|kochi|cochin|chandigarh|indore|coimbatore|lucknow|surat|nagpur|vadodara|thiruvananthapuram|trivandrum|bhubaneswar|mysuru|mysore|visakhapatnam|mohali|thane|navi mumbai/i;
 const LVL: [RegExp, string][] = [[/\b(intern|trainee|graduate|entry)\b/i, "entry"], [/\b(junior|jr\.?|associate|coordinator|assistant)\b(?! manager)(?! (?:corporate |general |legal )?counsel)/i, "mid"], [/\b(senior|sr\.?|lead|principal|specialist)\b/i, "senior"], [/\b(manager|assistant manager|head)\b/i, "manager"], [/\b(director|vp|vice president|chief|general counsel)\b/i, "director"]];
 const RANK: Record<string, number> = { entry: 0, mid: 1, senior: 2, manager: 3, director: 4 };
 const STARTUP_SRC = /Ashby|Lever|Workable|Recruitee|Breezy|Personio|Himalayas|Jobicy|Remotive|Remote OK/i;
@@ -118,14 +119,35 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   // Gate: exclusions + learned rules (negative phrases, ambiguous-term context checks)
   const ex = p.exclusions.find((x) => phraseRe(x).test(text)); if (ex) return drop(`Mentions "${ex}" (your exclusions)`);
   const flags: string[] = []; const reasons: string[] = []; let s = 0;
+  // Workweek: 6-7 day / Sunday schedules. Default is a 4-5 day week; with the high-pay Sunday rule on, such roles stay only if the posted pay reaches sundayMinLpa.
+  const badges: string[] = [];
+  const longWeek = /\b(?:6|six|7|seven)[- ]days?\s*(?:a|per|\/)\s*week\b|\b(?:6|six|7|seven)[- ]day (?:work ?)?week\b|\b(?:work(?:ing)?|including|incl\.?)\s+(?:on\s+)?sundays\b|\bsundays?\s+(?:are|is)\s+(?:a\s+)?working|\bworking\s+sundays\b|\bsunday\s+working\b/i.test(text);
+  const lpaTop = text.match(/(\d{1,2}(?:\.\d+)?)\s*(?:-|to|–)\s*(\d{1,2}(?:\.\d+)?)\s*(?:lpa|lakhs?|l p a)/i);
+  const lpaOne = text.match(/(?:₹|inr|rs\.?)\s*(\d{1,2}(?:\.\d+)?)\s*(?:lpa|lakhs?)|(\d{1,2}(?:\.\d+)?)\s*(?:lpa|lakhs?)\b/i);
+  const topLpa = lpaTop ? Number(lpaTop[2]) : lpaOne ? Number(lpaOne[1] || lpaOne[2]) : 0;
+  const weekRule = (r: { phrase: string; note?: string }) => /\b(6|six|7|seven)[- ]days?\b|sunday/i.test(r.phrase + " " + (r.note || ""));
+  if (longWeek) {
+    if (!p.sundayHighPay) return drop("6-7 day / Sunday schedule (you prefer a 4-5 day week)");
+    if (topLpa && topLpa < p.sundayMinLpa) return drop("6-7 day / Sunday schedule and posted pay below ₹" + p.sundayMinLpa + " LPA");
+    if (topLpa) { badges.push("Sundays OK · ₹" + p.sundayMinLpa + " LPA+"); reasons.push("6-7 day / Sunday schedule, but posted pay reaches ₹" + p.sundayMinLpa + " LPA"); }
+    else flags.push("6-7 day / Sunday schedule; pay not listed, confirm ₹" + p.sundayMinLpa + " LPA+");
+  }
   for (const r of p.rules) {
     if (!phraseRe(r.phrase).test(text)) continue;
+    if (weekRule(r)) { if (longWeek) continue; if (r.kind === "drop") return drop(r.note || 'Mentions "' + r.phrase + '"'); }
     if (r.kind === "drop") return drop(r.note || `Mentions "${r.phrase}"`);
     if (r.kind === "needs") { const ctx = (r.context || "").split(",").map((c) => c.trim()).filter(Boolean); if (ctx.length && !ctx.some((c) => new RegExp(esc(c), "i").test(desc))) return drop(r.note || `"${r.phrase}" without ${ctx.join("/")} context`); }
     if (r.kind === "penalty") { s -= 10; flags.push(r.note || `Mentions "${r.phrase}"`); }
   }
-  // Gate: requires a licence / degree / document you lack
+  // Gate: employer not named (Jobgether and similar intermediary / hidden-employer listings)
+  const co = String(j.company || "").trim();
+  if (!co || /^(?:jobgether|confidential|undisclosed|stealth(?: mode)?(?: startup)?|anonymous|company confidential|hiring company|a leading (?:company|organi[sz]ation))$/i.test(co) || /jobgether/i.test(co + " " + j.url)
+    || /\bon behalf of (?:a |our |one of our )?(?:partner|client)s?(?: company| companies)?\b|\b(?:client|partner) (?:company )?name (?:is )?(?:not disclosed|withheld|confidential)\b/i.test(text)) return drop("Employer not named (Jobgether / hidden-employer listing)");
+  // Abroad relocation: Pakistan is always excluded.
+  if (/\bpakistan\b/i.test(j.location + " " + co)) return drop("Located in Pakistan (excluded)");
+  // Gate: requires a licence / degree / document you lack (a passport mention is only a reminder: you can apply for one)
   for (const l of p.lacks) {
+    if (/passport/i.test(l)) continue;
     const m = phraseRe(l).exec(text); if (!m) continue;
     const at = m.index; const win = text.slice(Math.max(0, at - 120), at + l.length + 40);
     if (phraseRe(l).test(j.title) || REQ.test(win)) return drop(`Requires ${l} (you don't have it)`);
@@ -139,7 +161,7 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   const myPlaces = p.countries.map((c) => COUNTRY[c]).filter(Boolean);
   const placeOk = (t0: string): boolean => { const inside = /anywhere in ([a-z ,]+)/i.exec(t0); const t = inside ? inside[1] : t0; return !p.countries.length || myPlaces.some((re) => re.test(t)) || (!inside && /anywhere|worldwide|global/i.test(t)) || (p.countries.includes("IN") && IN_PLACE.test(t)); };
   const auth = AUTH.exec(desc);
-  const sponsor = p.needsVisa && /visa sponsor|sponsorship (is )?(available|provided|offered)|we (will )?sponsor|relocation (support|assistance|package)/i.test(desc) && !NO_SPONSOR.test(desc);
+  const sponsor = (p.needsVisa || !!p.relocateAbroad) && /visa sponsor|sponsorship (is )?(available|provided|offered)|we (will )?sponsor|relocation (support|assistance|package)/i.test(desc) && !NO_SPONSOR.test(desc);
   if (auth && !placeOk(auth[1]) && !sponsor) return drop(`Needs work authorisation in ${auth[1].trim().split(/\s+/).slice(0, 3).join(" ")}`);
   const remote = /remote|anywhere|worldwide|telecommute|work from home/i.test(loc) || j.workMode === "remote";
   const local = p.locations.some((c) => new RegExp(`\\b${esc(c)}\\b`, "i").test(loc));
@@ -149,13 +171,22 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   if (NO_SPONSOR.test(desc) && !(placeText && placeOk(placeText) && !/anywhere|worldwide|global/i.test(placeText))) return drop("Says no visa sponsorship / citizens only");
   // "Remote" with no place on a foreign company board is often home-country only: US benefits / time zones / export rules give it away.
   const homeOnly = /anywhere in the (us|u\.s\.|united states)|401\(?k\)?|\bITAR\b|u\.s\. persons?|within the (us|u\.s\.|united states)|(us|u\.s\.)[- ]based (candidates|applicants)|(eastern|central|mountain|pacific) time( zone)? (preferred|required)|must reside in/i;
-  if (remote && !placeText && !restricted.length && homeOnly.test(desc) && !(p.countries.length && myPlaces.some((re) => re.test(desc)))) return drop("Remote looks home-country only (US benefits / time zone / export rules)");
+  const globalWording = /^(?:anywhere|worldwide|globally|global|world|the world)$/i.test(placeText.replace(/\s+/g, " "));
+  if (remote && (!placeText || globalWording) && !restricted.length && homeOnly.test(desc) && !(p.countries.length && myPlaces.some((re) => re.test(desc)))) return drop("Remote looks home-country only (US benefits / time zone / export rules)");
   if (remote && p.modes.includes("remote") && inOk) { s += 15; reasons.push(`Remote, open to ${p.countries.join("/") || "you"}`); }
   else if (remote && !inOk) return drop(`Remote only for ${(restricted.length ? restricted.join(", ") : placeText).slice(0, 60)}`);
   else if (local && (p.modes.includes("onsite") || p.modes.includes("hybrid"))) { s += 12; reasons.push(`In your area (${p.locations.find((c) => new RegExp(`\\b${esc(c)}\\b`, "i").test(loc))})`); }
-  else if (placeText && placeOk(placeText)) { if (!p.needsRelocation && !p.modes.includes("onsite")) return drop("On-site outside your cities"); s += 5; flags.push("Relocation (outside your cities)"); }
+  else if (placeText && placeOk(placeText)) {
+    const inIndia = p.countries.includes("IN") && INDIA_CITY.test(placeText);
+    if (inIndia ? !(p.relocateIndia ?? p.needsRelocation) : (!p.needsRelocation && !p.modes.includes("onsite"))) return drop(inIndia ? "On-site / hybrid in another Indian city (relocation in India is off)" : "On-site outside your cities");
+    s += 5; if (inIndia) badges.push("Relocation · India"); else flags.push("Relocation (outside your cities)");
+  }
   else if (!j.location.trim()) flags.push("Location not stated");
-  else if (sponsor) { s += 3; flags.push("Abroad: visa sponsorship / relocation mentioned"); }
+  else if (sponsor) {
+    if (!(p.relocateAbroad ?? p.needsVisa)) return drop("Abroad (" + placeText.slice(0, 40) + "), relocation abroad is off");
+    s += 3; badges.push("Visa / Relocation"); reasons.push("Abroad: visa sponsorship / relocation mentioned");
+    if (!remote) flags.push(p.lacks.some((l) => /passport/i.test(l)) ? "Passport needed for the visa / relocation (you don't have one yet)" : "Passport may be needed for the visa / relocation");
+  }
   else return drop(`Abroad (${placeText.slice(0, 40)}) without visa sponsorship`);
   const region = remote ? regionOnly(j.location, p.allowEU) : "";
   const regionOkForMe = !!region && p.countries.some((c) => COUNTRY[c]?.test(region));
@@ -178,7 +209,7 @@ export function judgeJob(j: FoundJob, p: SearchProfile, terms: string[], today =
   if (age <= 14) { s += 5; reasons.push(`Posted ${j.postedAt}`); } else if (p.maxAgeDays > 0 && age > p.maxAgeDays) return drop(`Older than ${p.maxAgeDays} days (${j.postedAt})`); else if (age > 45) { s -= 5; flags.push("Older than 45 days"); }
   const lesserKnown = STARTUP_SRC.test(j.source) || (j as any).discovered;
   if (p.preferStartups && lesserKnown) { s += 3; reasons.push("Lesser-known / startup board"); }
-  return { ...j, score: Math.max(0, Math.min(100, s)), reasons, flags, lesserKnown };
+  return { ...j, score: Math.max(0, Math.min(100, s)), reasons, flags, badges, lesserKnown };
 }
 /** Back-compat: the hit, or null when hidden. */
 export function scoreJob(j: FoundJob, p: SearchProfile, terms: string[], today = new Date()): Hit | null { const v = judgeJob(j, p, terms, today); return "drop" in v ? null : v; }
