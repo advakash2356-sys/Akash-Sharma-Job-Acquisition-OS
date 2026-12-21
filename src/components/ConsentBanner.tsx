@@ -9,10 +9,6 @@ import { ANALYTICS_ON, CONSENT_EVENT, gpcOn, setStatsOptOut, statsChoiceMade } f
 export default function ConsentBanner() {
   const [show, setShow] = useState(() => ANALYTICS_ON && !gpcOn() && !statsChoiceMade());
   useEffect(() => {
-    document.body.style.paddingBottom = show ? '84px' : '';
-    return () => { document.body.style.paddingBottom = ''; };
-  }, [show]);
-  useEffect(() => {
     const f = () => setShow(false);
     window.addEventListener(CONSENT_EVENT, f);
     return () => window.removeEventListener(CONSENT_EVENT, f);

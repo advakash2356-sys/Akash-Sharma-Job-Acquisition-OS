@@ -54,9 +54,9 @@ const BANNERS = ['/ridges-path.jpg', '/hero-poster.jpg', '/desk-offer.jpg'];
 export function PageHeader({ title, subtitle, action, eyebrow }: { title: string; subtitle?: string; action?: React.ReactNode; eyebrow?: string }) {
   const img = BANNERS[(title.length + title.charCodeAt(0)) % BANNERS.length];
   return (
-    <header className="grain relative mb-8 overflow-hidden rounded-[28px]">
-      <img src={img.replace('.jpg', '.webp')} srcSet={`${img.replace('.jpg', '-768.webp')} 768w, ${img.replace('.jpg', '.webp')} 1280w`} sizes="(max-width: 768px) 100vw, 1100px" width={1280} height={720} fetchPriority="high" decoding="async" alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/25" />
+    <header className="grain relative mb-8 overflow-hidden rounded-[28px] bg-[#16120f]">
+      <img src={img.replace('.jpg', '.webp')} srcSet={`${img.replace('.jpg', '-768.webp')} 768w, ${img.replace('.jpg', '.webp')} 1280w`} sizes="(max-width: 768px) 100vw, 1100px" width={1280} height={720} loading="lazy" decoding="async" alt="" className="absolute inset-0 hidden h-full w-full object-cover sm:block" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(177,50,4,0.28),transparent_60%)] sm:bg-gradient-to-r sm:from-black/85 sm:via-black/55 sm:to-black/25" />
       <div className="relative flex flex-wrap items-end justify-between gap-4 px-6 pb-7 pt-20 text-[#f4ede2] sm:px-10 sm:pt-28">
         <div>
           {eyebrow && <p className="label mb-2 text-[#ffb089]">{eyebrow}</p>}

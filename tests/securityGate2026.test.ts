@@ -366,3 +366,78 @@ test('QA Fix M3: Offer Shield non-compete clause links to live indiacode.gov.in 
   const nc = clauses.find((c) => c.kind === 'Non-compete');
   assert.ok(nc && nc.why.includes('https://indiacode.gov.in/items/bed694e8-33e7-4d81-94f8-fb894b85f111'));
 });
+
+test('QA Fix H1: requireUser accepts verified Google OAuth access token and rejects invalid/wrong-aud/unverified tokens with 401', async () => {
+  const prevClientId = process.env.GOOGLE_CLIENT_ID;
+  const prevFetch = globalThis.fetch;
+  const testClientId = '1234567890-testclient.apps.googleusercontent.com';
+  process.env.GOOGLE_CLIENT_ID = testClientId;
+  try {
+    // 1) Valid access token with matching aud & verified email
+    globalThis.fetch = (async (url: string | URL) => {
+      const s = String(url);
+      if (s.includes('oauth2.googleapis.com/tokeninfo')) {
+        return new Response(JSON.stringify({ aud: testClientId, azp: testClientId, expires_in: '3500' }), { status: 200 });
+      }
+      if (s.includes('www.googleapis.com/oauth2/v3/userinfo')) {
+        return new Response(JSON.stringify({ sub: 'sub-oauth-1', email: 'candidate@example.com', email_verified: true, name: 'Test User', picture: '' }), { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    const validToken = 'ya29.a0ValidOAuthAccessTokenForUnitTest1234567890';
+    const profile = await requireUser({ authorization: `Bearer ${validToken}` });
+    assert.equal(profile.sub, 'sub-oauth-1');
+    assert.equal(profile.email, 'candidate@example.com');
+
+    // 2) Wrong audience must reject with 401
+    globalThis.fetch = (async (url: string | URL) => {
+      const s = String(url);
+      if (s.includes('oauth2.googleapis.com/tokeninfo')) {
+        return new Response(JSON.stringify({ aud: '9999999-otherapp.apps.googleusercontent.com' }), { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+    await assert.rejects(
+      () => requireUser({ authorization: 'Bearer ya29.a0WrongAudienceAccessToken1234567890123' }),
+      (err: any) => err?.status === 401 && err?.code === 'AUTH_REQUIRED',
+    );
+
+    // 3) Unverified email must reject with 401
+    globalThis.fetch = (async (url: string | URL) => {
+      const s = String(url);
+      if (s.includes('oauth2.googleapis.com/tokeninfo')) {
+        return new Response(JSON.stringify({ aud: testClientId }), { status: 200 });
+      }
+      if (s.includes('www.googleapis.com/oauth2/v3/userinfo')) {
+        return new Response(JSON.stringify({ sub: 'sub-unverified', email: 'unverified@example.com', email_verified: false }), { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+    await assert.rejects(
+      () => requireUser({ authorization: 'Bearer ya29.a0UnverifiedEmailAccessToken12345678901' }),
+      (err: any) => err?.status === 401 && err?.code === 'AUTH_REQUIRED',
+    );
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+    else process.env.GOOGLE_CLIENT_ID = prevClientId;
+  }
+});
+
+test('QA Fix CSP: zero accounts.google.com/gsi/client or renderButton references remain in src/', () => {
+  const walk = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const ent of readdirSync(dir)) {
+      const full = join(dir, ent);
+      if (statSync(full).isDirectory()) out.push(...walk(full));
+      else if (/\.(ts|tsx|js|jsx)$/.test(ent)) out.push(full);
+    }
+    return out;
+  };
+  for (const f of walk(join(process.cwd(), 'src'))) {
+    const txt = readFileSync(f, 'utf8');
+    assert.ok(!txt.includes('accounts.google.com/gsi/client'), `Found gsi/client in ${f}`);
+    assert.ok(!txt.includes('renderButton'), `Found renderButton in ${f}`);
+  }
+});

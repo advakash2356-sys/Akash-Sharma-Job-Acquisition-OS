@@ -1,4 +1,5 @@
-import { CountryComingSoon, SourceDirectory } from '../components/GovCountry';
+const CountryComingSoon = lazy(() => import('../components/GovCountry').then((m) => ({ default: m.CountryComingSoon })));
+const SourceDirectory = lazy(() => import('../components/GovCountry').then((m) => ({ default: m.SourceDirectory })));
 import { COUNTRIES, PROVIDERS, type CountryCode } from '../lib/gov/providers';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { INDIAN_STATES_AND_UTS } from '../lib/gov/states';
@@ -12,7 +13,7 @@ import { Steps } from '../components/Steps';
 import { usePersisted, clearPersisted } from '../lib/persist';
 import { Badge, Button, Card, Input, Label, PageHeader, Select } from '../components/ui';
 import { daysSince, STALE_DAYS, dobInvalid, DISCLAIMER, EXAMS, VERIFIED, match, type Cat, type Edu, type Gender, type Profile , type Spec, RANK} from '../lib/govJobs';
-import { userLevel } from '../lib/gov/rank';
+const userLevel = (prof?: Profile | null) => !prof ? 0 : Math.max(RANK[prof.edu] || 0, (prof.spec && prof.spec !== 'other') || (prof.expYears ?? 0) >= 5 ? 4 : 0);
 import { CREDIT } from '../lib/brand';
 
 const STATES = [...INDIAN_STATES_AND_UTS];
@@ -35,11 +36,11 @@ export default function GovJobs() {
     <>
       <PageHeader eyebrow="Free · runs in your browser" title="Government Jobs" subtitle={prov.live ? prov.headline : 'Choose a country. India is live; more countries are being added.'} />
       <div className="mb-5 flex flex-wrap items-end gap-3" data-testid="gov-country"><div className="min-w-0"><Label htmlFor="gcountry">Country</Label><Select id="gcountry" value={country} onChange={(e) => setCountry(e.target.value as CountryCode)} data-testid="gov-country-select">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {c.name}{c.live ? '' : ' (coming soon)'}</option>)}</Select></div>{prov.live && <p className="min-w-0 flex-1 text-sm text-muted-foreground">{prov.sub}</p>}</div>
-      {!prov.live ? <><CountryComingSoon p={prov} /><p className="text-xs text-muted-foreground">{CREDIT}</p></> : <>
+      {!prov.live ? <><Suspense fallback={null}><CountryComingSoon p={prov} /></Suspense><p className="text-xs text-muted-foreground">{CREDIT}</p></> : <>
       <p className="mb-5 rounded-2xl border border-border bg-muted/50 px-4 py-3 text-sm" data-testid="gov-disclaimer"><b>Check the official notification before you apply.</b> {DISCLAIMER}</p>
       {app && (app.targetRoles || app.skills || app.headline) && <p className="mb-2 text-xs text-muted-foreground" data-testid="gov-shared">Using your JAOS job-search profile{app.targetRoles ? <> (roles: <b>{app.targetRoles.slice(0, 80)}</b>)</> : null} to rank these postings, the same as your other job suggestions. Experience, degree and state below were filled from it where empty; change them any time. Saved only in your browser.</p>}
-      <GovPostings homeState={p.state} profile={p} keywords={kws} resumeText={app?.resumeText || ''} />
-      <SourceDirectory p={prov} />
+      <Suspense fallback={<div className="mb-5 h-32 rounded-2xl border border-border bg-muted/40" aria-busy="true" />}><GovPostings homeState={p.state} profile={p} keywords={kws} resumeText={app?.resumeText || ''} /></Suspense>
+      <Suspense fallback={null}><SourceDirectory p={prov} /></Suspense>
       <LocalNote onClear={() => { clearPersisted('jaos_gov_profile', 'jaos_gov_postings_filter', 'jaos_gov_postings_ack', 'jaos_gov_country'); location.reload(); }} />
       <Steps id="gov" title="Find your government jobs in 4 steps" steps={[{ title: 'Enter your profile below', body: 'Fill once: date of birth, education, professional degree, category, gender, state and city. It is saved in this browser and pre-fills every search.' }, { title: 'Review your matches', body: 'Check the age pass/fail badge, qualification and pay for each exam. Then use the Lesser-known filter.' }, { title: 'Press Fresh run', body: 'Then open the official notification of each exam you like and check for updates.' }, { title: 'Save or share your shortlist', body: 'Note the exams you will apply for and their official links, then share this page with a friend.' }]} />
       <Card className="mb-5 grid min-w-0 gap-3" data-testid="gov-form"><h2 className="text-xl font-medium">Your details (fill once)</h2>

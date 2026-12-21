@@ -5,7 +5,7 @@ import ConsentBanner from './components/ConsentBanner';
 import SiteBanner from './components/SiteBanner';
 import './index.css';
 import { CONSENT_EVENT, countVisit, statsOptedOut, visitSource } from './lib/analytics';
-import { rememberSource } from './lib/googleAuth';
+import { consumeOAuthHashCallback, rememberSource } from './lib/googleAuth';
 
 // Clean public URLs served directly by App.tsx via pathname (no hybrid /path#/app/path rewrite):
 // /about, /terms, /feedback, /privacy, /security, /accessibility, /scam-shield, /offer-shield, /remote-kit, /h1b-sprint, /gov-jobs, /voice-practice, /employers
@@ -26,9 +26,12 @@ if (!isAdmin) {
   window.addEventListener(CONSENT_EVENT, () => { if (!statsOptedOut()) { countVisit(); rememberSource('', true); } }, { once: true });
 }
 
+// Handle OAuth 2.0 hash callback immediately (strips #access_token from URL bar; closes popup if in popup).
+const isOAuthPopup = consumeOAuthHashCallback();
+
 // /admin is not linked anywhere and is a separate lazy chunk: the public site never downloads it.
 const Root = isAdmin ? lazy(() => import('./admin/AdminApp')) : App;
-createRoot(document.getElementById('root')!).render(
+if (!isOAuthPopup) createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {!isAdmin && <SiteBanner />}
     <Suspense fallback={null}><Root /></Suspense>

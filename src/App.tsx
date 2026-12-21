@@ -45,11 +45,20 @@ const Security = lazy(() => import('./pages/Security'));
 const Accessibility = lazy(() => import('./pages/Accessibility'));
 const Feedback = lazy(() => import('./pages/Feedback'));
 const JobPage = lazy(() => import('./pages/JobPage'));
-const ScamShield = lazy(() => import('./pages/ScamShield'));
-const OfferShield = lazy(() => import('./pages/OfferShield'));
+const loadScamShield = () => import('./pages/ScamShield');
+const loadOfferShield = () => import('./pages/OfferShield');
+const loadGovJobs = () => import('./pages/GovJobs');
+if (typeof location !== 'undefined') {
+  const p = location.pathname.replace(/\/+$/, '');
+  if (p === '/scam-shield') void loadScamShield();
+  else if (p === '/offer-shield') void loadOfferShield();
+  else if (p === '/gov-jobs') void loadGovJobs();
+}
+const ScamShield = lazy(loadScamShield);
+const OfferShield = lazy(loadOfferShield);
 const RemoteKit = lazy(() => import('./pages/RemoteKit'));
 const H1bSprint = lazy(() => import('./pages/H1bSprint'));
-const GovJobs = lazy(() => import('./pages/GovJobs'));
+const GovJobs = lazy(loadGovJobs);
 const Finder = lazy(() => import('./pages/Finder'));
 const VoicePractice = lazy(() => import('./pages/VoicePractice'));
 const FlowStepper = lazy(() => import('./components/FlowStepper'));
@@ -337,7 +346,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   return (
     <Ctx.Provider value={{ profile, setProfile, jobs, setJobs, page, go, selectedJobId, hasResume, user }}>
       <div className="app-bg" aria-hidden="true" />
-      <Suspense fallback={null}><ReauthPrompt /></Suspense>
+      {user && <Suspense fallback={null}><ReauthPrompt /></Suspense>}
       <div className="min-h-screen lg:grid lg:grid-cols-[276px_1fr]">
         <aside className="sticky top-0 hidden h-screen p-4 lg:block"><div className="glass h-full overflow-hidden rounded-[28px]">{sidebar}</div></aside>
 
@@ -360,7 +369,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
 
         <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8 lg:py-12">
           {!isPublic(page) && page !== 'notfound' && <Suspense fallback={null}><FlowStepper /></Suspense>}
-          <div key={page} className="stagger min-h-[75svh]">
+          <div key={page} className="stagger min-h-[110svh]">
             <ErrorBoundary key={page}>
               <Suspense fallback={<PageSkeleton />}>
                 {import.meta.env.DEV && location.hash === '#/app/notfound?crash' ? <Crash /> : <Page />}

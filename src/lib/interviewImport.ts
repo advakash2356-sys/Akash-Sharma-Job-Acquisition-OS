@@ -1,7 +1,7 @@
 /* Interview auto-add: Google Calendar (read-only, client-side token), pasted invite emails and .ics files.
  * The calendar access token lives only in memory for this tab; it is never sent to our server or stored. */
 import { callAi } from './api';
-import { getSession, loadClientId } from './googleAuth';
+import { getSession, loadClientId, requestGoogleOAuthToken } from './googleAuth';
 import type { Job } from '../types';
 import { matchJob, norm, toLocalInput, type RawItem } from './icsParse';
 export { parseIcs, icsTime, matchJob, toLocalInput } from './icsParse';
@@ -18,28 +18,35 @@ export interface Candidate {
 }
 
 let calToken = '';
-let gsi: Promise<any> | null = null;
-const loadGis = () => gsi ||= new Promise((res, rej) => { if ((window as any).google?.accounts?.oauth2) return res((window as any).google); const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = () => res((window as any).google); s.onerror = () => { gsi = null; rej(new Error('Could not load Google sign-in.')); }; document.head.appendChild(s); });
 
-/** Opens Google's consent popup for read-only calendar events (incremental consent). Must be called from a click. */
+/** Opens Google's direct OAuth 2.0 popup for read-only calendar events (zero GSI script, CSP clean). */
 export async function connectCalendar(): Promise<string> {
-  const [google, clientId] = await Promise.all([loadGis(), loadClientId()]);
-  if (!google?.accounts?.oauth2) throw new Error('Google sign-in is unavailable.');
-  return new Promise((resolve, reject) => {
-    const tc = google.accounts.oauth2.initTokenClient({
-      client_id: clientId, scope: CAL_SCOPE, include_granted_scopes: true, login_hint: getSession()?.email || undefined, prompt: '',
-      callback: (r: any) => {
-        if (r?.error || !r?.access_token) return reject(new Error(r?.error === 'access_denied' ? 'Calendar access was not granted.' : 'Could not connect Google Calendar.'));
-        if (!google.accounts.oauth2.hasGrantedAllScopes(r, CAL_SCOPE)) return reject(new Error('Calendar access was not granted.'));
-        calToken = r.access_token; resolve(calToken);
-      },
-      error_callback: (e: any) => reject(new Error(e?.type === 'popup_closed' ? 'The Google window was closed.' : 'Could not open the Google window. Allow pop-ups and try again.')),
+  const clientId = await loadClientId();
+  if (!clientId) throw new Error('Google sign-in is unavailable.');
+  try {
+    const r = await requestGoogleOAuthToken({
+      clientId,
+      scope: CAL_SCOPE,
+      loginHint: getSession()?.email || undefined,
+      prompt: 'consent',
     });
-    tc.requestAccessToken();
-  });
+    if (!r.scope.split(/\s+/).includes(CAL_SCOPE)) {
+      throw new Error('Calendar access was not granted.');
+    }
+    calToken = r.access_token;
+    return calToken;
+  } catch (e: any) {
+    if (e?.message === 'POPUP_CLOSED') throw new Error('The Google window was closed.');
+    throw new Error(e?.message || 'Could not connect Google Calendar.');
+  }
 }
 export const calendarConnected = () => !!calToken;
-export function disconnectCalendar() { const g = (window as any).google; if (calToken && g?.accounts?.oauth2) g.accounts.oauth2.revoke(calToken, () => undefined); calToken = ''; }
+export function disconnectCalendar() {
+  if (calToken) {
+    fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(calToken)}`, { method: 'POST' }).catch(() => undefined);
+  }
+  calToken = '';
+}
 
 export async function calendarItems(days = 60): Promise<RawItem[]> {
   if (!calToken) throw new Error('Connect Google Calendar first.');
