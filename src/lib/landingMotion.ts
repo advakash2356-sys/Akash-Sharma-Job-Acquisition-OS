@@ -31,7 +31,7 @@ export function startLandingMotion(root: HTMLElement, steps: number): () => void
       if (copy) { const c = clamp((p - 0.3) / 0.7); copy.style.opacity = String(1 - c); copy.style.transform = 'translate3d(0,' + (-80 * c).toFixed(1) + 'px,0)'; } }
     if (pin && scene && bg && line) { const r = pin.getBoundingClientRect(); const span = Math.max(1, r.height - innerHeight); const p = clamp(-r.top / span); const t = p * steps;
       bg.style.transform = 'scale(' + lerp(1.15, 1, out(p)).toFixed(4) + ')'; line.style.transform = 'scaleY(' + p.toFixed(4) + ')';
-      stepEls.forEach((el, i) => { if (!el) return; const a = out((t - i) / 0.6); let op = lerp(0.12, 1, a); if (i < steps - 1) op = lerp(op, 0.35, out((t - (i + 0.9)) / 0.4)); el.style.opacity = op.toFixed(3); el.style.transform = 'translate3d(' + lerp(30, 0, a).toFixed(2) + 'px,0,0)'; }); }
+      stepEls.forEach((el, i) => { if (!el) return; const a = out((t - i) / 0.6); let op = lerp(0.74, 1, a); if (i < steps - 1) op = lerp(op, 0.78, out((t - (i + 0.9)) / 0.4)); el.style.opacity = op.toFixed(3); el.style.transform = 'translate3d(' + lerp(30, 0, a).toFixed(2) + 'px,0,0)'; }); }
   };
   let queued = false; const onScroll = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (alive) frame(); }); };
   addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); cleanups.push(() => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); });

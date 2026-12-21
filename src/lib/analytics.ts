@@ -28,7 +28,7 @@ export function track(e: EventName) {
     if (ONCE.includes(e)) { const k = `jaos_ev_${e}`; if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); }
     const u = new URL(`https://${ANALYTICS_HOST}/count`);
     u.searchParams.set('p', e); u.searchParams.set('t', e); u.searchParams.set('e', 'true'); u.searchParams.set('rnd', Math.random().toString(36).slice(2));
-    const img = new Image(); img.referrerPolicy = 'no-referrer'; img.src = u.toString();
+    fetch(u.toString(), { mode: 'no-cors', keepalive: true, referrerPolicy: 'no-referrer' }).catch(() => {});
   } catch { /* never break the app for stats */ }
 }
 
@@ -54,7 +54,7 @@ export function countVisit() {
     u.searchParams.set('p', path); u.searchParams.set('t', path);
     if (src) u.searchParams.set('q', `?ref=${src.source}${src.campaign ? `&utm_campaign=${src.campaign}` : ''}`);
     u.searchParams.set('rnd', Math.random().toString(36).slice(2));
-    const img = new Image(); img.referrerPolicy = 'no-referrer'; img.src = u.toString();
-    if (src) { const ev = new URL(u); ev.search = ''; ev.searchParams.set('p', `from_${src.source}`); ev.searchParams.set('t', `from_${src.source}`); ev.searchParams.set('e', 'true'); ev.searchParams.set('rnd', Math.random().toString(36).slice(2)); const i2 = new Image(); i2.referrerPolicy = 'no-referrer'; i2.src = ev.toString(); }
+    fetch(u.toString(), { mode: 'no-cors', keepalive: true, referrerPolicy: 'no-referrer' }).catch(() => {});
+    if (src) { const ev = new URL(u); ev.search = ''; ev.searchParams.set('p', `from_${src.source}`); ev.searchParams.set('t', `from_${src.source}`); ev.searchParams.set('e', 'true'); ev.searchParams.set('rnd', Math.random().toString(36).slice(2)); fetch(ev.toString(), { mode: 'no-cors', keepalive: true, referrerPolicy: 'no-referrer' }).catch(() => {}); }
   } catch { /* never break the app for stats */ }
 }

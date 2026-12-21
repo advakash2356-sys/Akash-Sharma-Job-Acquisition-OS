@@ -1,6 +1,6 @@
-import { downloadCard, shareLinks, SITE } from '../lib/shareCard';
-import { ConsentBoxes } from '../components/ConsentBoxes';
-import { useState } from 'react';
+import { AUDIT_FOOTER, downloadCard, redactPii, shareLinks, SITE } from '../lib/shareCard';
+import { useApp } from '../lib/state';
+import { useRef, useState } from 'react';
 import { ShieldAlert, Share2, Download, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, Input, Label, PageHeader, Textarea } from '../components/ui';
 import { normPhone, scanMessage, shareText, waLink, type ScamResult } from '../lib/scamShield';
@@ -26,9 +26,9 @@ function cardPng(r: ScamResult): Promise<Blob | null> {
   g.fillStyle = COLORS[r.verdict]; g.fillRect(0, 0, 1080, 24);
   g.fillStyle = '#1c1917'; g.font = '600 64px system-ui, sans-serif'; g.fillText('Job offer check', 80, 150);
   g.fillStyle = COLORS[r.verdict]; g.font = '700 56px system-ui, sans-serif'; g.fillText(r.verdict === 'red' ? 'Serious warning signs' : r.verdict === 'amber' ? 'Warning signs' : 'No warning signs found', 80, 250);
-  g.fillStyle = '#1c1917'; g.font = '40px system-ui, sans-serif'; r.signs.slice(0, 6).forEach((s, i) => g.fillText(`•  ${s.title}`, 80, 360 + i * 70));
+  g.fillStyle = '#1c1917'; g.font = '40px system-ui, sans-serif'; r.signs.slice(0, 6).forEach((s, i) => g.fillText(redactPii(`•  ${s.title}`), 80, 360 + i * 70));
   g.font = '600 42px system-ui, sans-serif'; g.fillText('Real employers never ask you to pay for a job.', 80, 860);
-  g.fillStyle = '#57534e'; g.font = '32px system-ui, sans-serif'; g.fillText('Check a message free: akash-sharma-job-acquisition-os.vercel.app/scam-shield', 80, 940); g.fillText(CREDIT, 80, 995);
+  g.fillStyle = '#57534e'; g.font = '26px system-ui, sans-serif'; g.fillText(AUDIT_FOOTER, 80, 940); g.fillText(CREDIT, 80, 995);
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 
@@ -39,7 +39,8 @@ export default function ScamShield() {
   const openFile = async (file?: File) => { if (!file) return; setFileMsg('Reading…'); try { const t = await readOfferFile(file, setFileMsg); setMsg(t); setR(null); setFileMsg(`Read ${file.name} on this device.`); } catch (x: any) { setFileMsg(x?.message || 'Could not read the file.'); } };
   const report = (x: ScamResult) => [`Job offer check: ${x.verdict.toUpperCase()} - ${x.headline}`, '', ...x.signs.map((g) => `- ${g.title}: ${g.detail}`), '', 'What to do:', ...x.advice.map((a) => `- ${a}`), '', 'Warning signs from simple rules, not a finding that anyone is a fraud.', 'Checked free at akash-sharma-job-acquisition-os.vercel.app/scam-shield'].join('\n');
   const [cin, setCin] = useState(''); const [gst, setGst] = useState(''); const [site, setSite] = useState('');
-  const [r, setR] = useState<ScamResult | null>(null); const [ad, setAd] = useState(''); const [ar, setAr] = useState<AgentResult | null>(null); const [ocr, setOcr] = useState(''); const [list, setList] = useState(load);
+  const app = useApp(); const verdictRef = useRef<HTMLDivElement>(null); const [analyzing, setAnalyzing] = useState(false); const [r, setR] = useState<ScamResult | null>(null);
+  const runScan = (payload: { message: string; email: string; company: string; phone: string }) => { setAnalyzing(true); const res = scanMessage(payload); setR(res); setTimeout(() => { setAnalyzing(false); verdictRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); }; const [ad, setAd] = useState(''); const [ar, setAr] = useState<AgentResult | null>(null); const [ocr, setOcr] = useState(''); const [list, setList] = useState(load);
   const p = normPhone(phone); const mine = p ? list.filter((x) => x.n === p) : [];
   const save = (l: typeof list) => { setList(l); localStorage.setItem(KEY, JSON.stringify(l)); };
   const shareCard = async () => { if (!r) return; const b = await cardPng(r); if (!b) return; const f = new File([b], 'job-offer-check.png', { type: 'image/png' });
@@ -49,8 +50,7 @@ export default function ScamShield() {
     <>
       <PageHeader eyebrow="Free · runs in your browser" title="Scam Shield: check a recruiter's message" subtitle="Paste a job offer, call notes or email. It looks for warning signs such as fees, look-alike emails, pressure and chat-only contact, in English, Hindi and Hinglish. Nothing you paste leaves this device." />
       <LocalNote onClear={() => { clearPersisted('jaos_scam_inputs', 'jaos_steps_scam', KEY); location.reload(); }} />
-      <div className="mb-5"><ConsentBoxes where="scam-shield" /></div>
-      <Steps id="scam" title="Check an offer in 4 steps" steps={[{ title: 'Paste the message, or upload the PDF / screenshot', body: 'Then press "Check for warning signs".' }, { title: 'Read the verdict, then save or email it', body: 'Download the report, then attach it in your own email app, or use "Email it".' }, { title: 'Going abroad? Check the agent fee (Agent Check below)', body: 'Then look the agent up on eMigrate.' }, { title: 'Check the company is real (Employer Reality Check below)', body: 'Then compare the CIN/GSTIN with the official registers.' }]} />
+            <Steps id="scam" title="Check an offer in 4 steps" steps={[{ title: 'Paste the message, or upload the PDF / screenshot', body: 'Then press "Check for warning signs".' }, { title: 'Read the verdict, then save or email it', body: 'Download the report, then attach it in your own email app, or use "Email it".' }, { title: 'Going abroad? Check the agent fee (Agent Check below)', body: 'Then look the agent up on eMigrate.' }, { title: 'Check the company is real (Employer Reality Check below)', body: 'Then compare the CIN/GSTIN with the official registers.' }]} />
       <Card className="mb-5 grid gap-3" data-testid="scam-form">
         <div className="flex flex-wrap items-center gap-2"><label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-4 text-sm hover:bg-muted"><Upload size={15} /> Upload PDF or image (multi-page PDF OK)<input type="file" hidden accept={OFFER_ACCEPT} data-testid="scam-file" onChange={(e) => openFile(e.target.files?.[0])} /></label>{fileMsg && <span className="text-sm text-muted-foreground" role="status">{fileMsg}</span>}</div>
         <div><Label htmlFor="sm">Message</Label><Textarea id="sm" rows={6} value={msg} onChange={(e) => { setMsg(e.target.value); setR(null); }} placeholder="Paste the message or what the caller said" /></div>
@@ -59,23 +59,27 @@ export default function ScamShield() {
           <div><Label htmlFor="sc" hint="optional">Company they claim</Label><Input id="sc" value={company} onChange={(e) => setCompany(e.target.value)} /></div>
           <div><Label htmlFor="sp" hint="optional">Their phone</Label><Input id="sp" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
         </div>
-        <div className="flex flex-wrap gap-2"><Button aria-describedby={msg.trim().length < 20 ? 'scam-hint' : undefined} disabled={msg.trim().length < 20} onClick={() => setR(scanMessage({ message: msg, email, company, phone }))}><ShieldAlert size={16} /> Check for warning signs</Button>
+        <div className="flex flex-wrap gap-2"><Button aria-describedby={msg.trim().length < 20 ? 'scam-hint' : undefined} disabled={msg.trim().length < 20} onClick={() => runScan({ message: msg, email, company, phone })}><ShieldAlert size={16} /> {analyzing ? 'Analyzing…' : 'Check for warning signs'}</Button>
           <Button variant="ghost" onClick={() => { setMsg(SAMPLE); setEmail(''); setCompany(''); setPhone('+91 98xxx xxxxx'); setR(null); }}>Try a sample (made up)</Button></div>
         {msg.trim().length < 20 && <p id="scam-hint" className="text-sm text-muted-foreground" data-testid="scam-hint">Paste at least 20 characters of the recruiter message to scan.</p>}
       </Card>
-      {r && <Card className="mb-5 grid gap-3" data-testid="scam-result">
+      {r && <div ref={verdictRef}><Card className="mb-5 grid gap-3" data-testid="scam-result">
         <div className="flex flex-wrap items-center gap-3"><span className="h-4 w-4 rounded-full" style={{ background: COLORS[r.verdict] }} /><Badge tone={r.verdict === 'red' ? 'danger' : r.verdict === 'amber' ? 'gold' : 'primary'}><span data-testid="scam-verdict">{r.verdict === 'red' ? 'Red' : r.verdict === 'amber' ? 'Amber' : 'Green'}</span></Badge><p className="font-medium">{r.headline}</p></div>
         {r.signs.length > 0 && <ul className="grid gap-2">{r.signs.map((s, i) => <li key={i} className="rounded-lg border border-border p-3 text-sm"><b style={{ color: COLORS[s.level] }}>{s.title}</b> · {s.detail}{s.match && <span className="mt-1 block text-xs text-muted-foreground">Found: "{s.match}"</span>}</li>)}</ul>}
         <div className="text-sm"><b>What to do</b><ul className="mt-1 list-disc pl-5">{r.advice.map((a) => <li key={a}>{a}</li>)}</ul></div>
         <div className="flex flex-wrap gap-2"><a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" href={waLink(shareText(r))} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Warn friends on WhatsApp</a>
           <Button variant="outline" onClick={shareCard}><Download size={15} /> Share card (image)</Button>
-          <Button variant="outline" data-testid="scam-card-wide" onClick={() => downloadCard({ size: 'wide', accent: COLORS[r.verdict], title: 'Job offer check', headline: r.verdict === 'red' ? 'Serious warning signs' : r.verdict === 'amber' ? 'Warning signs' : 'No warning signs found', lines: r.signs.slice(0, 4).map((x) => '•  ' + x.title), footer: ['Check a message free: ' + SITE.replace('https://', '') + '/scam-shield', CREDIT] }, 'job-offer-check')}><Download size={15} /> Wide card 1200×630</Button>
+          <Button variant="outline" data-testid="scam-card-wide" onClick={() => downloadCard({ size: 'wide', accent: COLORS[r.verdict], title: 'Job offer check', headline: r.verdict === 'red' ? 'Serious warning signs' : r.verdict === 'amber' ? 'Warning signs' : 'No warning signs found', lines: r.signs.slice(0, 4).map((x) => '•  ' + x.title), footer: [AUDIT_FOOTER, CREDIT] }, 'job-offer-check')}><Download size={15} /> Wide card 1200×630</Button>
           <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" data-testid="scam-linkedin" href={shareLinks(SITE + '/scam-shield', '').linkedin} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Share on LinkedIn</a>
           <Button variant="outline" onClick={() => downloadText('job-offer-check.txt', report(r))} data-testid="scam-download"><Download size={15} /> Download report</Button>
           <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" href={mailtoLink('Job offer check: ' + r.verdict, report(r))} data-testid="scam-mailto"><Mail size={15} /> Email it</a></div>
         <p className="text-xs text-muted-foreground">"Email it" opens your own email app with a short summary; nothing is sent by us. To send the full report, download it and attach the file yourself.</p>
-        <p className="text-xs text-muted-foreground">These are warning signs from simple rules, not a finding that anyone is a fraud. The share text and card never include the message, numbers or emails.</p>
-      </Card>}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3.5 py-2.5 text-sm" data-testid="scam-save-cta">
+          <span>Want to keep a history of checked HR messages &amp; recruiters?</span>
+          <Button size="sm" variant="outline" onClick={() => app?.go('overview')}>Save this audit to your free account</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">These are warning signs from simple rules, not a finding that anyone is a fraud. The share card automatically redacts phone numbers, emails, and personal names.</p>
+      </Card></div>}
       <Card className="mb-5 grid min-w-0 gap-3" data-testid="agent-check">
         <h2 className="text-xl font-medium">Agent Check: overseas job agents</h2>
         <p className="text-sm text-muted-foreground">Going abroad through a recruiting agent? A registered agent may charge at most ₹30,000 plus 18% GST (₹{CAP_WITH_GST.toLocaleString('en-IN')}) for its services. Paste the ad or open a WhatsApp screenshot; it is read on this device.</p>

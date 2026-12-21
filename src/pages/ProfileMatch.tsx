@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Fingerprint, Upload } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Label, PageHeader, Textarea } from '../components/ui';
 import { useApp } from '../lib/state';
+import { MONETIZATION } from '../config/monetization';
 import { callAi } from '../lib/api';
 import type { MatchScore } from '../lib/matchScore';
 import { compare, parsePastedProfile, parsePositionsCsv, parseSkills, type MatchReport, type Role } from '../lib/profileMatch';
@@ -82,6 +83,27 @@ export default function ProfileMatch() {
             {ms.missingSkills.length > 0 && <p><Badge tone="danger">Missing skills</Badge> {ms.missingSkills.join(', ')}</p>}
             {ms.missingKeywords.length > 0 && <p><Badge>Keyword gaps</Badge> {ms.missingKeywords.join(', ')}. Add only the ones that are true for you.</p>}
             {ms.fixes.length > 0 && <ul className="list-disc pl-5">{ms.fixes.map((f, i) => <li key={i}>{f}</li>)}</ul>}
+            {MONETIZATION.profileMatchRescue.enabled && ms.overall < MONETIZATION.profileMatchRescue.thresholdPct && (
+              <div className="rounded-xl border border-primary/40 bg-primary/5 p-3.5 grid gap-2" data-testid="profile-rescue-card">
+                <div className="font-medium text-foreground">Match score below {MONETIZATION.profileMatchRescue.thresholdPct}% — boost your shortlist odds</div>
+                <p className="text-xs text-muted-foreground">Close keyword and framing gaps honestly without fabricating experience.</p>
+                <div className="flex flex-wrap gap-2">
+                  {MONETIZATION.profileMatchRescue.tripwire.enabled && (MONETIZATION.profileMatchRescue.tripwire.url ? (
+                    <a href={MONETIZATION.profileMatchRescue.tripwire.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-90">{MONETIZATION.profileMatchRescue.tripwire.label}</a>
+                  ) : (
+                    <Button size="sm" onClick={() => go('feedback')}>{MONETIZATION.profileMatchRescue.tripwire.label}</Button>
+                  ))}
+                  {MONETIZATION.profileMatchRescue.humanReview.enabled && (MONETIZATION.profileMatchRescue.humanReview.url ? (
+                    <a href={MONETIZATION.profileMatchRescue.humanReview.url} target="_blank" rel="sponsored noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3.5 text-xs font-medium hover:bg-muted">{MONETIZATION.profileMatchRescue.humanReview.label}</a>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => go('feedback')}>{MONETIZATION.profileMatchRescue.humanReview.label}</Button>
+                  ))}
+                </div>
+                {(!MONETIZATION.profileMatchRescue.tripwire.url || !MONETIZATION.profileMatchRescue.humanReview.url) && (
+                  <p className="text-xs text-muted-foreground">{MONETIZATION.profileMatchRescue.tripwire.comingSoonNote}</p>
+                )}
+              </div>
+            )}
             <p className="text-muted-foreground">AI estimate. Check it yourself; never add a skill you do not have.</p>
           </div>
         )}

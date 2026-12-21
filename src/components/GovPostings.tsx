@@ -11,6 +11,7 @@ import { ageOn, matchResume, resumeFacts } from '../lib/gov/resumeMatch';
 import { readOfferFile } from '../lib/docText';
 import { PinnedPortals, UnverifiedList } from './GovPortals';
 import { deepNotice } from '../lib/gov/domain';
+import { cleanPostingTitleOrg, INDIAN_STATES_AND_UTS } from '../lib/gov/states';
 const isVerifiedNotice = (p: any) => p.official && p.linkKind !== 'site' && deepNotice(p.noticeUrl) && p.linkHealth === 'live';
 /** t345u: split age-capped cadre exams from all-age lateral / consultant / Young Professional roles. */
 export const govTrack = (p: { title: string; org: string; employmentType?: string }) => (p.employmentType && /contractual|deputation|fellowship/.test(p.employmentType)) || classify({ title: p.title, company: p.org, gov: true }) === 'gov-lateral' ? 'lateral' : 'cadre';
@@ -37,7 +38,19 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
   useEffect(() => { if (!f.auto && profile && (profile.dob || profile.state)) applyMine(); }, [profile?.dob, profile?.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = async () => { setBusy(true); setErr(''); try { const r = await fetch('/api/gov/postings', { cache: 'no-store' }); const j = await r.json(); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); setFeed(j); } catch (e: any) { setErr(`The official government portals and feeds are temporarily slow or under maintenance (${e.message}). Servers are busiest near closing hours (5 pm to midnight IST); try again in the morning. The eligibility checker below still works.`); } finally { setBusy(false); } };
   useEffect(() => { load(); }, []);
-  const states = useMemo(() => [...new Set((feed?.postings || []).map((p) => p.state).filter(Boolean))].sort(), [feed]);
+  const stateCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of feed?.postings || []) {
+      const s = (p.state || '').trim();
+      if (s) counts.set(s, (counts.get(s) || 0) + 1);
+    }
+    return counts;
+  }, [feed]);
+  const states = useMemo(() => {
+    const all = new Set<string>(INDIAN_STATES_AND_UTS);
+    for (const s of stateCounts.keys()) all.add(s);
+    return [...all].sort((a, b) => a.localeCompare(b));
+  }, [stateCounts]);
   const [track, setTrack] = useState<'all' | 'cadre' | 'lateral'>('all');
   const res = govResults(feed?.postings || [], f, profile, keywords); const hidden = res.hidden;
   const eff = profile ? { ...profile, cat: adv.cat || profile.cat } : null;
@@ -71,7 +84,7 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
         <p className="mt-1 text-xs text-muted-foreground">Akash Sync Agent</p></div>
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="min-w-0 sm:col-span-2"><Label htmlFor="gpq">Search title, organisation or place</Label><Input id="gpq" value={f.q} placeholder="e.g. clerk, court, engineer, Kerala" onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
-        <div className="min-w-0"><Label htmlFor="gps">State</Label><Select id="gps" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">All states</option>{homeState && !states.includes(homeState) && <option value={homeState}>{homeState}</option>}{states.map((s) => <option key={s}>{s}</option>)}</Select></div>
+        <div className="min-w-0"><Label htmlFor="gps">State</Label><Select id="gps" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">All states</option>{states.map((s) => { const c = stateCounts.get(s) || 0; return <option key={s} value={s}>{s} ({c})</option>; })}</Select></div>
         <div className="flex flex-col justify-end gap-1 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.lesser} onChange={(e) => setF({ ...f, lesser: e.target.checked })} data-testid="gp-lesser" /> Lesser-known only</label>
           <label className="flex items-center gap-2"><input type="checkbox" data-testid="gp-official" checked={f.official} onChange={(e) => setF({ ...f, official: e.target.checked })} /> Official link only</label>
@@ -113,8 +126,8 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
       {!feed && !err && <div className="h-40 animate-pulse rounded-lg bg-muted" aria-label="Loading postings" />}
       <ul className="grid gap-3">{list.slice(0, 120).map((p) => { const left = daysLeft(p.lastDate); return (
         <li key={p.id} className="min-w-0 rounded-lg border border-border p-3 [overflow-wrap:anywhere]" data-testid="gov-posting">
-          <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><div className="font-medium">{p.title}</div><div className="text-sm text-muted-foreground">{p.org}{p.location ? ` · ${p.location}` : ''}</div></div>
-            <div className="flex flex-wrap gap-1">{p.lesserKnown && <Badge tone="primary">Lesser-known</Badge>}{p.level && <Badge tone="muted">{p.level}</Badge>}{p.employmentType && p.employmentType !== 'permanent' && <Badge tone="gold">{p.employmentType}</Badge>}<Badge tone={left <= 3 ? 'danger' : 'muted'}>{left <= 0 ? 'Closes today' : `${left} day${left === 1 ? '' : 's'} left`}</Badge></div></div>
+          <div className="flex flex-wrap items-start justify-between gap-2">{(() => { const clean = cleanPostingTitleOrg(p.title, p.org); return <div className="min-w-0"><div className="font-medium">{clean.title}</div>{(clean.org || p.location) && <div className="text-sm text-muted-foreground">{clean.org}{clean.org && p.location ? ' · ' : ''}{p.location || ''}</div>}</div>; })()}
+            <div className="flex flex-wrap gap-1"><Badge tone={p.official ? 'primary' : 'gold'}>{p.official ? 'Official .gov.in / .nic.in' : 'Aggregator link'}</Badge>{p.lesserKnown && <Badge tone="primary">Lesser-known</Badge>}{p.level && <Badge tone="muted">{p.level}</Badge>}{p.employmentType && p.employmentType !== 'permanent' && <Badge tone="gold">{p.employmentType}</Badge>}<Badge tone={left <= 3 ? 'danger' : 'muted'}>{left <= 0 ? 'Closes today' : `${left} day${left === 1 ? '' : 's'} left`}</Badge></div></div>
           {useRm && (() => { const m = matchResume(p, facts); return <p className={`mt-1 text-sm ${m.eligible ? 'text-primary' : 'text-muted-foreground'}`} data-testid="gp-resume-why">{m.why}</p>; })()}
           {(() => { const o = profileOverlap(p, keywords); return o.hits.length ? <p className="mt-1 text-xs text-muted-foreground" data-testid="gp-match">Matches your profile: {o.hits.join(', ')}</p> : null; })()}
           {(() => { const e = matchLabel(p, eff); return <p className="mt-2 text-sm" data-testid="gp-elig"><Badge tone={e.label === 'strong' ? 'primary' : e.label === 'eligible' ? 'gold' : 'muted'}>{LABEL_TEXT[e.label]}</Badge> <span className="text-xs text-muted-foreground">{e.why.join(' ')}</span></p>; })()}

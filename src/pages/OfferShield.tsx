@@ -1,5 +1,6 @@
-import { downloadCard, shareLinks, SITE } from '../lib/shareCard';
-import { ConsentBoxes } from '../components/ConsentBoxes';
+import { AUDIT_FOOTER, downloadCard, shareLinks, SITE } from '../lib/shareCard';
+import { MONETIZATION } from '../config/monetization';
+import { useApp } from '../lib/state';
 import { useState } from 'react';
 import { FileSearch, Upload } from 'lucide-react';
 import { Badge, Button, Card, Input, Label, PageHeader, Textarea } from '../components/ui';
@@ -19,10 +20,55 @@ const SAMPLE_B = `SAMPLE OFFER (made up). We are happy to offer you Account Mana
 const COL = { red: '#b42318', amber: '#b54708', green: '#067647', info: '#57534e' };
 const tone = (r: Clause['risk']) => (r === 'red' ? 'danger' : r === 'amber' ? 'gold' : 'muted') as 'danger' | 'gold' | 'muted';
 
+/** Renders plain text with any https:// legal/official citation URLs converted into safe clickable links. */
+function LinkifiedText({ text }: { text: string }) {
+  const parts = text.split(/(https:\/\/[^\s),;]+)/g);
+  return (
+    <>
+      {parts.map((part, idx) =>
+        /^https:\/\//.test(part) ? (
+          <a key={idx} href={part.replace(/\.$/, '')} target="_blank" rel="noopener noreferrer" className="text-primary underline break-all">
+            {part.replace(/\.$/, '')}
+          </a>
+        ) : (
+          <span key={idx}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+function PeakAnxietyCard({ clauses, onFeedback }: { clauses: Clause[]; onFeedback?: () => void }) {
+  const cfg = MONETIZATION.offerShield;
+  if (!cfg.enabled) return null;
+  const highRisk = clauses.filter((c) => c.risk === 'red' || cfg.triggerKinds.some((k) => c.kind.toLowerCase().includes(k.toLowerCase())));
+  if (!highRisk.length) return null;
+  return (
+    <div className="rounded-xl border border-primary/40 bg-primary/5 p-3.5 text-sm grid gap-2" data-testid="offer-peak-anxiety-card">
+      <div className="font-medium text-foreground">High-risk clauses detected ({highRisk.length}) — negotiate before you sign</div>
+      <p className="text-xs text-muted-foreground">Flagged: {highRisk.map((c) => c.kind).slice(0, 4).join(', ')}.</p>
+      <div className="flex flex-wrap gap-2">
+        {cfg.tripwire.enabled && (cfg.tripwire.url ? (
+          <a href={cfg.tripwire.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-90">{cfg.tripwire.label}</a>
+        ) : (
+          <Button size="sm" onClick={onFeedback}>{cfg.tripwire.label}</Button>
+        ))}
+        {cfg.legalReferral.enabled && (cfg.legalReferral.url ? (
+          <a href={cfg.legalReferral.url} target="_blank" rel="sponsored noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3.5 text-xs font-medium hover:bg-muted">{cfg.legalReferral.label}</a>
+        ) : (
+          <Button size="sm" variant="outline" onClick={onFeedback}>{cfg.legalReferral.label}</Button>
+        ))}
+      </div>
+      {(!cfg.tripwire.url || !cfg.legalReferral.url) && <p className="text-xs text-muted-foreground">{cfg.tripwire.comingSoonNote}</p>}
+    </div>
+  );
+}
+
 interface Side { text: string; ctc: string; variable: string; busy: string; ai?: Record<string, number>; aiBusy?: string; ctcEdited?: boolean; variableEdited?: boolean; notice?: string }
 const empty: Side = { text: '', ctc: '', variable: '0', busy: '' };
 
 export default function OfferShield() {
+  const app = useApp();
   const [s, setS] = useState<[Side, Side]>([{ ...empty }, { ...empty }]);
   const [os, setOs] = usePersisted('jaos_offer_onestop', { letter: '', email: '', sender: '', company: '' }); const [osBusy, setOsBusy] = useState(''); const [osRun, setOsRun] = useState(false);
   const osLoad = async (k: 'letter' | 'email', f?: File) => { if (!f) return; setOsBusy('Reading…'); try { const t = await readOfferFile(f, setOsBusy); setOs((x) => ({ ...x, [k]: t })); setOsBusy(''); setOsRun(false); } catch (e: any) { setOsBusy(e?.message || 'Could not read the file.'); } };
@@ -38,8 +84,7 @@ export default function OfferShield() {
       <PageHeader eyebrow="Free · runs in your browser" title="Offer Shield: read an offer letter before you sign" subtitle="Upload a PDF, Word file, scan or photo of an offer. It flags bonds, non-competes, long notice, clawbacks and held documents, and estimates your monthly in-hand pay. Compare two offers side by side. Nothing leaves this device." />
       <p className="mb-5 rounded-2xl border border-border bg-muted/50 px-4 py-3 text-sm" data-testid="offer-disclaimer">{DISCLAIMER}</p>
       <LocalNote onClear={() => { clearPersisted('jaos_offer_onestop', 'jaos_steps_offer'); location.reload(); }} />
-      <div className="mb-5"><ConsentBoxes where="offer-shield" /></div>
-      <Steps id="offer" title="Check your offer in 4 steps" steps={[{ title: 'Upload or paste the offer letter', body: 'PDF, Word, scan or photo.' }, { title: 'Upload or paste the email it came with', body: "Add the sender's address and the company name too." }, { title: 'Press "Check both together"', body: 'Then read the red flags for each document and the overall verdict.' }, { title: 'Save or email the report', body: 'Download it, then attach it in your own email app.' }]} />
+            <Steps id="offer" title="Check your offer in 4 steps" steps={[{ title: 'Upload or paste the offer letter', body: 'PDF, Word, scan or photo.' }, { title: 'Upload or paste the email it came with', body: "Add the sender's address and the company name too." }, { title: 'Press "Check both together"', body: 'Then read the red flags for each document and the overall verdict.' }, { title: 'Save or email the report', body: 'Download it, then attach it in your own email app.' }]} />
       <Card className="mb-5 grid min-w-0 gap-3" data-testid="offer-onestop"><h2 className="text-xl font-medium">One-stop check: offer letter + email</h2>
         <div className="grid gap-3 lg:grid-cols-2">
           {(['letter', 'email'] as const).map((k) => <div key={k} className="grid min-w-0 gap-2"><Label htmlFor={`os-${k}`}>{k === 'letter' ? 'Offer letter' : 'The email with the offer'}</Label>
@@ -53,8 +98,14 @@ export default function OfferShield() {
           <Button variant="ghost" onClick={() => { setOs({ letter: SAMPLE_A, email: 'SAMPLE (made up): Congratulations! Your offer for Sales Executive at CTC Rs 9,50,000 is attached. Pay Rs 3,500 document verification fee today to confirm joining.', sender: 'hr.samplefoods@gmail.com', company: 'Sample Foods Pvt Ltd' }); setOsRun(true); }}>Try a sample (made up)</Button></div>
         {one && <div className="grid gap-3" data-testid="os-result">
           <div className="flex flex-wrap items-center gap-2"><span className="h-4 w-4 rounded-full" style={{ background: COL[one.verdict] }} /><b data-testid="os-verdict">Overall: {one.verdict === 'red' ? 'Serious warning signs' : one.verdict === 'amber' ? 'Ask questions before you sign' : 'No warning signs found by these rules'}</b></div>
-          {([['Offer letter', one.letter.map((c) => ({ level: c.risk, title: c.kind, detail: c.why }))], ['Email', one.email.signs], ['Between the two documents', one.cross]] as [string, { level: string; title: string; detail: string }[]][]).map(([h, list]) => <div key={h} className="min-w-0"><h3 className="font-medium">{h}</h3>{list.length ? <ul className="mt-1 grid gap-1 text-sm">{list.map((x, i) => <li key={i} className="[overflow-wrap:anywhere]"><b style={{ color: (COL as any)[x.level] }}>{x.title}</b> · {x.detail}</li>)}</ul> : <p className="text-sm text-muted-foreground">Nothing flagged by these rules.</p>}</div>)}
-          <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => downloadText('offer-check.txt', oneReport())}>Download report</Button><a className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm" href={mailtoLink('Offer check: ' + one.verdict, oneReport())}>Email it</a></div>
+          {([['Offer letter', one.letter.map((c) => ({ level: c.risk, title: c.kind, detail: c.why }))], ['Email', one.email.signs], ['Between the two documents', one.cross]] as [string, { level: string; title: string; detail: string }[]][]).map(([h, list]) => <div key={h} className="min-w-0"><h3 className="font-medium">{h}</h3>{list.length ? <ul className="mt-1 grid gap-1 text-sm">{list.map((x, i) => <li key={i} className="[overflow-wrap:anywhere]"><b style={{ color: (COL as any)[x.level] }}>{x.title}</b> · <LinkifiedText text={x.detail} /></li>)}</ul> : <p className="text-sm text-muted-foreground">Nothing flagged by these rules.</p>}</div>)}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" data-testid="os-share-card" onClick={() => downloadCard({ size: 'square', accent: COL[one.verdict], title: 'Offer Shield audit', headline: one.verdict === 'red' ? 'Serious warning signs' : one.verdict === 'amber' ? 'Ask questions before signing' : 'No warning signs found', lines: [...one.letter.slice(0, 3).map((c) => '•  ' + c.kind), ...one.cross.slice(0, 2).map((c) => '•  ' + c.title)], footer: [AUDIT_FOOTER, 'Made by Akash Sync Agent'] }, 'offer-shield-audit')}>Share Audit Card (PNG)</Button>
+            <Button variant="outline" onClick={() => downloadText('offer-check.txt', oneReport())}>Download report</Button>
+            <a className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm" href={mailtoLink('Offer check: ' + one.verdict, oneReport())}>Email it</a>
+            <Button variant="outline" onClick={() => app?.go('overview')}>Save audit to free account</Button>
+          </div>
+          <PeakAnxietyCard clauses={one.letter} onFeedback={() => app?.go('feedback')} />
           <p className="text-xs text-muted-foreground">"Email it" opens your own email app; nothing is sent by us. Attach the downloaded report for the full text. {DISCLAIMER}</p>
         </div>}
       </Card>
@@ -77,7 +128,14 @@ export default function OfferShield() {
                 <a className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm" href={shareLinks(SITE + '/offer-shield', 'Check your offer letter and in-hand pay before you sign:').wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>
                 <a className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm" href={shareLinks(SITE + '/offer-shield', '').linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a></div>
               <p className="mt-1 text-xs text-muted-foreground">The card image shows your numbers and is saved only to your device. The WhatsApp and LinkedIn links carry only this tool's address, never your figures.</p></div>}
-            {res[i].clauses.length > 0 && <ul className="grid gap-2" data-testid={`clauses-${i}`}>{res[i].clauses.map((c, k) => <li key={k} className="min-w-0 rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]"><div className="flex flex-wrap items-center gap-2"><Badge tone={tone(c.risk)}>{c.risk === 'red' ? 'Look closely' : c.risk === 'amber' ? 'Ask about it' : 'Note'}</Badge><b>{c.kind}</b>{c.detail && <span className="text-muted-foreground">· {c.detail}</span>}</div><p className="mt-1">{c.why}</p><p className="mt-1 text-xs text-muted-foreground">"{c.sentence}"</p></li>)}</ul>}
+            {res[i].clauses.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => downloadCard({ size: 'square', accent: res[i].clauses.some((c) => c.risk === 'red') ? COL.red : COL.amber, title: 'Offer clause audit', headline: res[i].clauses.length + ' clauses flagged to review', lines: res[i].clauses.slice(0, 5).map((c) => '•  ' + c.kind), footer: [AUDIT_FOOTER, 'Made by Akash Sync Agent'] }, 'offer-clause-audit')}>Share Audit Card (PNG)</Button>
+                <Button size="sm" variant="outline" onClick={() => app?.go('overview')}>Save audit to free account</Button>
+              </div>
+            )}
+            <PeakAnxietyCard clauses={res[i].clauses} onFeedback={() => app?.go('feedback')} />
+            {res[i].clauses.length > 0 && <ul className="grid gap-2" data-testid={`clauses-${i}`}>{res[i].clauses.map((c, k) => <li key={k} className="min-w-0 rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]"><div className="flex flex-wrap items-center gap-2"><Badge tone={tone(c.risk)}>{c.risk === 'red' ? 'Look closely' : c.risk === 'amber' ? 'Ask about it' : 'Note'}</Badge><b>{c.kind}</b>{c.detail && <span className="text-muted-foreground">· {c.detail}</span>}</div><p className="mt-1"><LinkifiedText text={c.why} /></p><p className="mt-1 text-xs text-muted-foreground">"{c.sentence}"</p></li>)}</ul>}
             {s[i].text.trim() && !res[i].clauses.length && <p className="text-sm text-muted-foreground">No clauses matched these rules. That does not mean there are none; read it fully.</p>}
           </Card>))}
       </div>
@@ -88,7 +146,7 @@ export default function OfferShield() {
       <Card className="grid gap-2 text-sm"><h2 className="text-xl font-medium">Estimate settings</h2>
         <div className="grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2"><div className="min-w-0"><Label htmlFor="ob">Basic % of CTC</Label><Input id="ob" value={basic} onChange={(e) => setBasic(e.target.value.replace(/\D/g, ''))} /></div><div className="min-w-0"><Label htmlFor="op">Professional tax / yr</Label><Input id="op" value={pt} onChange={(e) => setPt(e.target.value.replace(/\D/g, ''))} /></div></div>
         {res[0].pay && <ul className="list-disc pl-5 text-muted-foreground">{res[0].pay.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>}
-        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Tax slabs from the Income Tax Department: https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1. Your payslip can differ (allowances, reimbursements, state tax, employer policy).</p>
+        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Tax slabs from the Income Tax Department: <a href="https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1" target="_blank" rel="noopener noreferrer" className="text-primary underline break-all">incometax.gov.in (new regime slabs)</a>. Your payslip can differ (allowances, reimbursements, state tax, employer policy).</p>
       </Card>
     </>
   );

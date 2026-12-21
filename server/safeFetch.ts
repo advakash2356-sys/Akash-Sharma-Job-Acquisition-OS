@@ -12,7 +12,7 @@ import { inDomain } from "../src/lib/gov/domain.js";
  *  3) redirects are never followed automatically: each hop is re-validated with the same rules, at most MAX_HOPS hops;
  *  4) per-request timeout. Akash Sync Agent.
  */
-export const MAX_HOPS = 4;
+export const MAX_HOPS = 2;
 export function isPrivateIp(ip: string): boolean {
   const v = net.isIP(ip); if (!v) return true;
   if (v === 6) {
@@ -72,7 +72,7 @@ export async function checkHealthSafe(url: string, ua: string, opts: { req?: Req
 
 /** A Fetcher for the ATS connectors: any public https host (not only .gov.in), same connect-time IP guard, manual re-validated
  *  redirects (max MAX_HOPS), 3 MB body cap, timeout. Used by the cron function, scripts/ingest-ats.mjs and "Add a company". */
-export const safeFetcher = (url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}, ms = 15000): Promise<{ status: number; ok: boolean; text(): Promise<string> }> =>
+export const safeFetcher = (url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}, ms = 5000): Promise<{ status: number; ok: boolean; text(): Promise<string> }> =>
   new Promise((resolve, reject) => {
     const go = (cur: string, hop: number) => {
       const c = checkUrl(cur, false); if (!c.url) return reject(new Error("blocked: " + c.why)); if (hop > MAX_HOPS) return reject(new Error("blocked: too many redirects"));

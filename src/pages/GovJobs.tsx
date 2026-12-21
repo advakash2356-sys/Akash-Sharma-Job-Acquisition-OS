@@ -1,7 +1,8 @@
 import { CountryComingSoon, SourceDirectory } from '../components/GovCountry';
 import { COUNTRIES, PROVIDERS, type CountryCode } from '../lib/gov/providers';
 import { GovPostings } from '../components/GovPostings';
-import { ConsentBoxes } from '../components/ConsentBoxes';
+import { INDIAN_STATES_AND_UTS } from '../lib/gov/states';
+import { MONETIZATION } from '../config/monetization';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../lib/state';
 import { prefillGov, profileKeywords } from '../lib/gov/shared';
@@ -14,7 +15,7 @@ import { daysSince, STALE_DAYS, dobInvalid, DISCLAIMER, EXAMS, VERIFIED, match, 
 import { userLevel } from '../lib/gov/rank';
 import { CREDIT } from '../lib/brand';
 
-const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jammu & Kashmir','Jharkhand','Karnataka','Kerala','Ladakh','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Other UT'];
+const STATES = [...INDIAN_STATES_AND_UTS];
 
 export default function GovJobs() {
   const [p, setP] = usePersisted<Profile>('jaos_gov_profile', { dob: '', edu: 'grad', stream12: 'other', cat: 'GEN', pwbd: false, esm: false, gender: 'male', state: '' });
@@ -40,7 +41,6 @@ export default function GovJobs() {
       <GovPostings homeState={p.state} profile={p} keywords={kws} resumeText={app?.resumeText || ''} />
       <SourceDirectory p={prov} />
       <LocalNote onClear={() => { clearPersisted('jaos_gov_profile', 'jaos_gov_postings_filter', 'jaos_gov_postings_ack', 'jaos_gov_country'); location.reload(); }} />
-      <div className="mb-5"><ConsentBoxes where="gov-jobs" /></div>
       <Steps id="gov" title="Find your government jobs in 4 steps" steps={[{ title: 'Enter your profile below', body: 'Fill once: date of birth, education, professional degree, category, gender, state and city. It is saved in this browser and pre-fills every search.' }, { title: 'Review your matches', body: 'Check the age pass/fail badge, qualification and pay for each exam. Then use the Lesser-known filter.' }, { title: 'Press Fresh run', body: 'Then open the official notification of each exam you like and check for updates.' }, { title: 'Save or share your shortlist', body: 'Note the exams you will apply for and their official links, then share this page with a friend.' }]} />
       <Card className="mb-5 grid min-w-0 gap-3" data-testid="gov-form"><h2 className="text-xl font-medium">Your details (fill once)</h2>
         <div className="grid gap-3 sm:grid-cols-3">

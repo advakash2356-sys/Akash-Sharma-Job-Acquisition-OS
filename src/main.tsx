@@ -7,15 +7,13 @@ import './index.css';
 import { CONSENT_EVENT, countVisit, statsOptedOut, visitSource } from './lib/analytics';
 import { rememberSource } from './lib/googleAuth';
 
-// Clean public URLs (/about, /scam-shield, /h1b-sprint, /gov-jobs, ...) open that page of the app.
-const m = location.pathname.match(/^\/(about|terms|feedback|privacy|security|accessibility|scam-shield|offer-shield|remote-kit|h1b-sprint|gov-jobs|voice-practice)\/?$/);
-if (m && !location.hash.startsWith('#/app')) history.replaceState(null, '', `/${m[1]}${location.search}#/app/${m[1]}`);
+// Clean public URLs served directly by App.tsx via pathname (no hybrid /path#/app/path rewrite):
+// /about, /terms, /feedback, /privacy, /security, /accessibility, /scam-shield, /offer-shield, /remote-kit, /h1b-sprint, /gov-jobs, /voice-practice, /employers
 const isAdmin = /^\/admin\/?$/.test(location.pathname);
 if (!isAdmin) {
   countVisit(); // no-op until the visitor consents
   rememberSource(visitSource()?.source || '', !statsOptedOut());
-  // Vercel Web Analytics + Speed Insights load ONLY after the visitor chooses "Allow" (and never with GPC or Do Not Track on).
-  // Until then neither script is downloaded or run. Opting out later stops sending via beforeSend.
+  // Vercel Web Analytics + Speed Insights load ONLY after the visitor chooses "Accept Analytics" (and never with GPC or Do Not Track on).
   let vercelOn = false;
   const startVercel = async () => {
     if (vercelOn || statsOptedOut()) return; vercelOn = true;

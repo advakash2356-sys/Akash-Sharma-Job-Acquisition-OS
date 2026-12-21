@@ -7,7 +7,7 @@ import { track } from '../lib/analytics';
 import EarlyAccessNote from '../components/EarlyAccessNote';
 import Comments from '../components/Comments';
 
-const PAGES = ['Whole site', 'Home page', 'Guided setup', 'Jobs', 'Job page / application pack', 'Tailored resume', 'Cover letter', 'Outreach', 'Dashboard', 'Settings', 'Other'];
+const PAGES = ['Whole site', 'Home page', 'Scam Shield', 'Offer Shield', 'Government Jobs', 'Voice interview (beta)', 'For Employers', 'Guided setup', 'Jobs', 'Job page / application pack', 'Tailored resume', 'Cover letter', 'Outreach', 'Dashboard', 'Settings', 'Other'];
 
 /** Feedback form for anyone, no login. Saved to Akash's private Google Sheet via this site's server; Akash gets an email per entry. */
 export default function Feedback() {
