@@ -26,10 +26,13 @@ const SettingsPage = lazy(() => import('./pages/Settings'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const Setup = lazy(() => import('./pages/Setup'));
 const Employers = lazy(() => import('./pages/Employers'));
+const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
+const Contact = lazy(() => import('./pages/Contact'));
 import ErrorBoundary from './components/ErrorBoundary';
 import DeleteDataButton from './components/DeleteDataButton';
 const NotFound = lazy(() => import('./pages/NotFound'));
 import { CREDIT, COPYRIGHT, PAGE_META, PUBLIC_PAGES, SITE_URL } from './lib/brand';
+import { GOODWILL_COPY } from './config/app';
 import { track } from './lib/analytics';
 import { getUserApiKey, KEY_EVENT } from './lib/userApiKey';
 const ProfileMatch = lazy(() => import('./pages/ProfileMatch'));
@@ -51,7 +54,7 @@ const VoicePractice = lazy(() => import('./pages/VoicePractice'));
 import FlowStepper from './components/FlowStepper';
 
 const Crash = (): React.ReactElement => { throw new Error('Test crash (dev only)'); };
-const PAGE_IDS = ['finder', 'setup', 'overview', 'jobs', 'interviews', 'resume', 'tailor', 'outreach', 'salary', 'insights', 'privacy', 'settings', 'about', 'terms', 'feedback', 'job', 'security', 'accessibility', 'prep', 'tracker', 'profilematch', 'scam-shield', 'offer-shield', 'remote-kit', 'h1b-sprint', 'gov-jobs', 'voice-practice', 'employers'];
+const PAGE_IDS = ['finder', 'setup', 'overview', 'jobs', 'interviews', 'resume', 'tailor', 'outreach', 'salary', 'insights', 'privacy', 'settings', 'about', 'terms', 'feedback', 'job', 'security', 'accessibility', 'prep', 'tracker', 'profilematch', 'scam-shield', 'offer-shield', 'remote-kit', 'h1b-sprint', 'gov-jobs', 'voice-practice', 'employers', 'refund-policy', 'contact'];
 const isPublic = (p: string) => (PUBLIC_PAGES as readonly string[]).includes(p);
 
 /** Keep <title>, description, canonical and og:url in step with the visible page. */
@@ -59,7 +62,7 @@ function setMeta(key: string, path: string) {
   const [t, d] = PAGE_META[key] || PAGE_META.app;
   document.title = t;
   const set = (sel: string, attr: string, v: string) => document.querySelector(sel)?.setAttribute(attr, v);
-  set('meta[name="description"]', 'content', d); set('meta[property="og:title"]', 'content', t); set('meta[name="twitter:title"]', 'content', t); set('meta[name="twitter:description"]', 'content', d); set('meta[property="og:description"]', 'content', d);
+  set('meta[name="description"]', 'content', d); set('meta[property="og:title"]', 'content', t); set('meta[property="og:description"]', 'content', d); set('meta[name="twitter:card"]', 'content', 'summary_large_image'); set('meta[name="twitter:title"]', 'content', t); set('meta[name="twitter:description"]', 'content', d);
   set('link[rel="canonical"]', 'href', SITE_URL + path); set('meta[property="og:url"]', 'content', SITE_URL + path);
 }
 
@@ -221,7 +224,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   useEffect(() => { const k = () => { if (getUserApiKey()) track('key_added'); }; k(); window.addEventListener(KEY_EVENT, k); return () => window.removeEventListener(KEY_EVENT, k); }, []);
   useEffect(() => { if (jobs.some((j) => j.found)) track('first_job_found'); }, [jobs]);
 
-  const Page = { finder: Finder, setup: Setup, overview: Overview, jobs: Jobs, interviews: Interviews, resume: ResumePage, tailor: Tailor, outreach: Outreach, salary: Salary, insights: Insights, prep: PrepPage, tracker: Tracker, profilematch: ProfileMatch, 'scam-shield': ScamShield, 'offer-shield': OfferShield, 'remote-kit': RemoteKit, 'h1b-sprint': H1bSprint, 'gov-jobs': GovJobs, 'voice-practice': VoicePractice, employers: Employers, privacy: Privacy, settings: SettingsPage, about: About, terms: Terms, security: Security, accessibility: Accessibility, feedback: Feedback, job: JobPage, notfound: () => <NotFound home={() => go('overview')} /> }[page];
+  const Page = { finder: Finder, setup: Setup, overview: Overview, jobs: Jobs, interviews: Interviews, resume: ResumePage, tailor: Tailor, outreach: Outreach, salary: Salary, insights: Insights, prep: PrepPage, tracker: Tracker, profilematch: ProfileMatch, 'scam-shield': ScamShield, 'offer-shield': OfferShield, 'remote-kit': RemoteKit, 'h1b-sprint': H1bSprint, 'gov-jobs': GovJobs, 'voice-practice': VoicePractice, employers: Employers, 'refund-policy': RefundPolicy, contact: Contact, privacy: Privacy, settings: SettingsPage, about: About, terms: Terms, security: Security, accessibility: Accessibility, feedback: Feedback, job: JobPage, notfound: () => <NotFound home={() => go('overview')} /> }[page];
 
   const onTrackChange = (t: TrackId) => {
     setCareerTrack(t);
@@ -372,6 +375,9 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
             <a href="/feedback" onClick={(e) => { e.preventDefault(); go('feedback'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Feedback</a>
             <a href="/accessibility" onClick={(e) => { e.preventDefault(); go('accessibility'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Accessibility</a>
             <a href="/security" onClick={(e) => { e.preventDefault(); go('security'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Security</a>
+            <a href="/refund-policy" onClick={(e) => { e.preventDefault(); go('refund-policy'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Refund Policy</a>
+            <a href="/contact" onClick={(e) => { e.preventDefault(); go('contact'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Contact</a>
+            <p className="w-full text-[11px] text-muted-foreground">{GOODWILL_COPY}</p>
           </footer>
         </main>
       </div>

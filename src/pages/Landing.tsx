@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, FileSearch, FileText, Gauge, Landmark, Lock, Mail, Route, ScanSearch, ShieldAlert, Sun, Moon, TrendingUp, Download } from 'lucide-react';
 
 import { COPYRIGHT, CREDIT, PROOF, SITE_URL } from '../lib/brand';
+import { GOODWILL_COPY } from '../config/app';
 import { track } from '../lib/analytics';
 import { startLandingMotion } from '../lib/landingMotion';
 
@@ -83,15 +84,12 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         <div className="hero-copy relative z-30 flex min-h-[92svh] flex-col justify-end px-5 pb-14 pt-[110px] sm:px-10 sm:pb-16">
           <p className="hero-fade label mb-4 text-[#ffb089]" data-testid="hero-eyebrow">100% FREE FOR JOB SEEKERS · PRIVACY-FIRST</p>
           <h1 className="display max-w-[18ch] text-[clamp(2.5rem,min(8.5vw,7.5svh),7rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.6)] leading-[0.95]">
-            <span className="block overflow-hidden"><span className="hero-line block">Skip Easy Apply</span></span>
-            <span className="block overflow-hidden"><span className="hero-line block italic text-[#ffb089]">black holes</span></span>
-            <span className="block overflow-hidden"><span className="hero-line block">and fake HR scams.</span></span>
+            <span className="block overflow-hidden"><span className="hero-line block">No Bots. No Scams.</span></span>
+            <span className="block overflow-hidden"><span className="hero-line block italic text-[#ffb089]">Just Direct Hires.</span></span>
           </h1>
-          <p className="hero-fade mt-5 max-w-2xl text-base text-white/85 sm:text-lg" data-testid="hero-subheadline">
-            Audit sketchy offer letters &amp; service bonds, verify suspicious HR messages, find fresh direct-company roles, and tailor your resume in 2 minutes.
-          </p>
+          <p className="hero-fade mt-5 max-w-2xl text-base text-white/85 sm:text-lg" data-testid="hero-subheadline">Audit sketchy offer letters &amp; service bonds, verify suspicious HR domains live, bypass Easy Apply black holes, and tailor your resume in 2 minutes.</p>
           <div className="hero-fade mt-7 flex flex-wrap items-center gap-3">
-            <button onClick={enter} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff6a2b] px-6 py-3 font-medium text-[#1a0c05] hover:opacity-90 cursor-pointer">Open Free Workspace <ArrowUpRight size={18} /></button>
+            <button onClick={enter} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff6a2b] px-6 py-3 font-medium text-[#1a0c05] hover:opacity-90 cursor-pointer">Start Free <ArrowUpRight size={18} /></button>
             <a href="/scam-shield" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-3 text-sm font-medium text-white hover:bg-white/15">Try Scam Shield (No Login)</a>
             <a href="#path" className="px-3 py-3 text-sm text-white/85 underline-offset-4 hover:underline">See how it works</a>
           </div>
@@ -210,11 +208,13 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
             <a href="/privacy" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Privacy</a>
             <a href="/security" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Security</a>
             <a href="/accessibility" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Accessibility</a>
+            <a href="/refund-policy" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Refund Policy</a>
+            <a href="/contact" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Contact</a>
           </nav>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span><a href="/about" className="inline-flex min-h-11 items-center hover:text-primary">{CREDIT}</a> · {COPYRIGHT}</span>
-          <span>Code under MIT licence; name and logo not licensed. Non-essential analytics stay off until you opt in. Your resume and jobs stay in this browser's local storage.</span>
+          <span>{GOODWILL_COPY}</span>
         </div>
       </footer>
     </div>

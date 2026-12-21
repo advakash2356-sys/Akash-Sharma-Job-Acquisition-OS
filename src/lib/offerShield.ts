@@ -143,7 +143,7 @@ export function mergePayPrefill(prev: PaySide, text: string, kind: 'type' | 'new
 export function payRefreshNotice(prev: PaySide, kind: 'type' | 'new' | 'append'): string | undefined {
   if (kind === 'new' && (prev.ctcEdited || prev.variableEdited)) return 'CTC and variable were refreshed from the new letter.';
 }
-export const DISCLAIMER = 'Information, not legal advice. Rules-based reading in your browser can miss or misread clauses. For a binding view, ask a qualified professional of your choice.';
+export const DISCLAIMER = 'Automated career-tech tool highlighting common contract patterns and public statutory references for educational awareness only. Not legal advice; no attorney-client relationship.';
 
 /** Variable pay % must be 0 to 100. Returns the clamped number and a message when the typed value was out of range (t488u). */
 export function clampPct(v: string): { pct: number; error: string } {

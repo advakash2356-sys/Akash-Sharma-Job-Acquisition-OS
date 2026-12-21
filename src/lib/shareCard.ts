@@ -1,11 +1,14 @@
 /** Client-side share cards (1080×1080 and 1200×630) and share links. Images are drawn and downloaded in the browser; links carry
  *  only the public tool URL and fixed text, never the user's message, numbers or name. Akash Sync Agent. */
+import { APP_BASE_URL, APP_HOST } from '../config/app';
+
 export type CardSize = 'square' | 'wide';
 export const CARD_DIMS: Record<CardSize, [number, number]> = { square: [1080, 1080], wide: [1200, 630] };
 export interface CardSpec { size: CardSize; accent: string; title: string; headline: string; lines: string[]; footer: string[] }
 
-export const SITE = 'https://akash-sharma-job-acquisition-os.vercel.app';
-export const AUDIT_FOOTER = 'Audited free on Job Acquisition OS · akash-sharma-job-acquisition-os.vercel.app';
+export const SITE = APP_BASE_URL;
+export const AUDIT_FOOTER = `Audited free on Job Acquisition OS · ${APP_HOST}`;
+export const SCAM_SHARE_FOOTER = 'Automated heuristic check — not legal advice or a factual determination · Audited free on Job Acquisition OS';
 
 /** Strips emails, phone numbers, and common personal salutations so share cards are always auto-anonymized. */
 export function redactPii(text: string): string {
@@ -32,7 +35,8 @@ export function drawCard(s: CardSpec): Promise<Blob | null> {
   g.fillStyle = '#1c1917'; g.font = Math.round(40 * k) + 'px system-ui, sans-serif';
   const footTop = H - pad - (s.footer.length - 1) * 50 * k - 10;
   for (const l of s.lines) { if (y > footTop - 60 * k) break; g.fillText(redactPii(l), pad, y); y += 62 * k; }
-  g.fillStyle = '#57534e'; g.font = Math.round(28 * k) + 'px system-ui, sans-serif'; s.footer.forEach((f, i) => g.fillText(f, pad, footTop + i * 48 * k));
+  g.fillStyle = '#57534e'; g.font = Math.round(24 * k) + 'px system-ui, sans-serif';
+  s.footer.forEach((f, i) => g.fillText(f, pad, footTop + i * 44 * k, W - 2 * pad));
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 

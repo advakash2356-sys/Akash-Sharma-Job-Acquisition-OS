@@ -222,3 +222,72 @@ test("P1 fixes: 36 Indian States & UTs, duplicate title/org dedupe, and share-ca
   assert.ok(!redacted.includes("hr@scam-jobs.in"));
   assert.ok(!redacted.includes("Rahul Sharma"));
 });
+
+import { validateHostname } from '../api/_lib/domainCheck.ts';
+import { stripFeedbackPii } from '../server/community.ts';
+import { MONETIZATION } from '../src/config/monetization.ts';
+import { COPYRIGHT } from '../src/lib/brand.ts';
+
+test('Phase 1 Gate 8: /api/check-domain validates hostnames and rejects IPs, localhost, and internal SSRF targets', () => {
+  assert.deepEqual(validateHostname('naukri-jobs.in'), { ok: true, domain: 'naukri-jobs.in' });
+  assert.deepEqual(validateHostname('CAREERS.TATA.COM'), { ok: true, domain: 'careers.tata.com' });
+  for (const bad of [
+    '',
+    '127.0.0.1',
+    '169.254.169.254',
+    '10.0.0.1',
+    'localhost',
+    'app.localhost',
+    'metadata.google.internal',
+    'db.internal',
+    'printer.local',
+    'https://example.com/path',
+    'user@example.com',
+    'example..com',
+    '-bad.com',
+  ]) {
+    assert.equal(validateHostname(bad).ok, false, `expected rejection for ${bad}`);
+  }
+});
+
+test('Phase 1 Gate 9: /feedback PII stripping removes phone numbers, emails, and UPI IDs', () => {
+  const raw = 'Call me at +91 9876543210 or email test.user@example.com or pay foo.bar@okicici and baz@ybl';
+  const res = stripFeedbackPii(raw);
+  assert.ok(res.strippedCount >= 4);
+  assert.ok(!res.cleaned.includes('9876543210'));
+  assert.ok(!res.cleaned.includes('test.user@example.com'));
+  assert.ok(!res.cleaned.includes('foo.bar@okicici'));
+  assert.ok(!res.cleaned.includes('baz@ybl'));
+  assert.ok(res.cleaned.includes('[redacted]'));
+});
+
+test('Phase 1 Gate 10: Vercel Hobby serverless functions in api/ (excluding _*) <= 12', () => {
+  const countApiFunctions = (dir: string): number => {
+    let n = 0;
+    for (const entry of readdirSync(dir)) {
+      if (entry.startsWith('_')) continue;
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) n += countApiFunctions(full);
+      else if (/\.(ts|js|mjs|cjs)$/.test(entry)) n += 1;
+    }
+    return n;
+  };
+  const count = countApiFunctions(join(process.cwd(), 'api'));
+  assert.ok(count > 0 && count <= 12, `Expected 1..12 API functions, found ${count}`);
+});
+
+test('Phase 1 Gate 11: Gov Jobs deduplicates ITAT Member and Ali Yavar Jung Institute title/org pairs', () => {
+  assert.deepEqual(cleanPostingTitleOrg('ITAT Member - ITAT Member Recruitment 2026', 'ITAT Member'), {
+    title: 'ITAT Member — Recruitment 2026',
+    org: '',
+  });
+  assert.deepEqual(cleanPostingTitleOrg('Ali Yavar Jung Institute — Ali Yavar Jung Institute', 'Ali Yavar Jung Institute'), {
+    title: 'Ali Yavar Jung Institute',
+    org: '',
+  });
+});
+
+test('Phase 1 Gate 12: BCI & brand separation (no Adv. title in brand copyright, no lawyer referral in Offer Shield)', () => {
+  assert.doesNotMatch(COPYRIGHT, /\bAdv\.|Advocate/i);
+  assert.doesNotMatch(JSON.stringify(MONETIZATION.offerShield), /lawyer|advocate/i);
+});

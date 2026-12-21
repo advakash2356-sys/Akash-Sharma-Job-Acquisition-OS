@@ -2,6 +2,7 @@ import { ANALYTICS_HOST, ANALYTICS_ON, gpcOn } from '../lib/analytics';
 import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button, Card, PageHeader } from '../components/ui';
+import { ConsentBoxes } from '../components/ConsentBoxes';
 import DeleteDataButton from '../components/DeleteDataButton';
 
 const Item = ({ t, children }: { t: string; children: React.ReactNode }) => (
@@ -84,6 +85,7 @@ export default function Privacy() {
           <div id="delete"><DeleteDataButton label="Delete my data (everything in this browser)" /></div>
           {done && <p role="status" className="text-primary">Deleted. Reloading…</p>}
         </Item>
+        <div id="consent"><ConsentBoxes where="privacy" /></div>
       </div>
     </>
   );

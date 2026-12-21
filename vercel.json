@@ -118,7 +118,15 @@
   ],
   "rewrites": [
     {
-      "source": "/(about|terms|feedback|privacy|security|accessibility|scam-shield|offer-shield|remote-kit|h1b-sprint|gov-jobs|voice-practice|employers)",
+      "source": "/api/check-domain",
+      "destination": "/api/gov/check-domain"
+    },
+    {
+      "source": "/api/health",
+      "destination": "/api/gov/health"
+    },
+    {
+      "source": "/(about|terms|feedback|privacy|security|accessibility|scam-shield|offer-shield|remote-kit|h1b-sprint|gov-jobs|voice-practice|employers|refund-policy|contact)",
       "destination": "/index.html"
     },
     {

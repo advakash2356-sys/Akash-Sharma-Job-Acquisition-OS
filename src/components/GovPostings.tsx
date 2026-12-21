@@ -19,6 +19,19 @@ export const govTrack = (p: { title: string; org: string; employmentType?: strin
 /** Live government job POSTINGS (not just exams): last date, state, pay, vacancies, official notice. Akash Sync Agent. */
 export interface GovPosting { id: string; title: string; org: string; state: string; location: string; lastDate: string; startDate?: string; pay: string; vacancies: string; eligibility: string; noticeUrl: string; official: boolean; applyUrl?: string; postedAt: string; source: string; lesserKnown: boolean; verifiedAt: string; level?: string; employmentType?: string; trust?: string; maxAge?: number; minAge?: number; eduTags?: string[] }
 interface Feed { postings: GovPosting[]; unverified?: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[] }
+const GOV_CACHE_KEY = 'jaos_gov_feed_cache_v1';
+const STATIC_GOV_SNAPSHOT: GovPosting[] = [
+  { id: 'static-upsc-cse', title: 'UPSC Civil Services & Combined Recruitment Examinations', org: 'Union Public Service Commission (UPSC)', state: 'All India', location: 'All India', lastDate: '2027-03-31', pay: 'Level 10+ (7th CPC)', vacancies: 'See official notice', eligibility: 'Graduate (verify official UPSC notification)', noticeUrl: 'https://upsc.gov.in/examinations/active-examinations', official: true, postedAt: '2026-12-01', source: 'static-snapshot', lesserKnown: false, verifiedAt: '2026-12-21', trust: 'official' },
+  { id: 'static-ssc-calendar', title: 'SSC Combined Graduate Level (CGL) & Selection Posts', org: 'Staff Selection Commission (SSC)', state: 'All India', location: 'All India', lastDate: '2027-03-31', pay: 'Level 4 to Level 8 (7th CPC)', vacancies: 'See official notice', eligibility: '10th / 12th / Graduate (verify official SSC notice)', noticeUrl: 'https://ssc.gov.in/', official: true, postedAt: '2026-12-01', source: 'static-snapshot', lesserKnown: false, verifiedAt: '2026-12-21', trust: 'official' },
+  { id: 'static-ncs-gov', title: 'National Career Service (NCS) Verified Government Vacancies', org: 'Ministry of Labour & Employment', state: 'All India', location: 'All India', lastDate: '2027-03-31', pay: 'As per respective department norms', vacancies: 'Ongoing listings', eligibility: 'Check individual ministry/state portal notice', noticeUrl: 'https://www.ncs.gov.in/', official: true, postedAt: '2026-12-01', source: 'static-snapshot', lesserKnown: true, verifiedAt: '2026-12-21', trust: 'official' },
+];
+const loadCachedGovFeed = (): Feed | null => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GOV_CACHE_KEY) || 'null');
+    if (raw && Array.isArray(raw.postings) && raw.postings.length > 0) return raw;
+  } catch { /* ignore */ }
+  return null;
+};
 const daysLeft = (d: string) => Math.ceil((Date.parse(d) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5);
 const fmt = (d: string) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 
@@ -36,7 +49,25 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
   const applyMine = () => { const a = advFromProfile(profile, adv); const { state, ...rest } = a; setF({ ...f, state: state ?? f.state, adv: { ...adv, ...rest }, auto: true }); };
   // t385u: one-time details fill the search the first time they exist, so every later visit starts from the person's profile.
   useEffect(() => { if (!f.auto && profile && (profile.dob || profile.state)) applyMine(); }, [profile?.dob, profile?.state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const load = async () => { setBusy(true); setErr(''); try { const r = await fetch('/api/gov/postings', { cache: 'no-store' }); const j = await r.json(); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); setFeed(j); } catch (e: any) { setErr(`The official government portals and feeds are temporarily slow or under maintenance (${e.message}). Servers are busiest near closing hours (5 pm to midnight IST); try again in the morning. The eligibility checker below still works.`); } finally { setBusy(false); } };
+  const load = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/api/gov/postings', { cache: 'no-store' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      if (Array.isArray(j.postings) && j.postings.length > 0) {
+        setFeed(j);
+        try { localStorage.setItem(GOV_CACHE_KEY, JSON.stringify(j)); } catch { /* ignore */ }
+      } else {
+        const cached = loadCachedGovFeed();
+        setFeed(cached || { postings: STATIC_GOV_SNAPSHOT, checkedAt: j.checkedAt || new Date().toISOString(), warnings: ['Showing cached static snapshot while upstream feeds refresh.'], sources: ['static-snapshot'] });
+      }
+    } catch (e: any) {
+      const cached = loadCachedGovFeed();
+      setFeed(cached || { postings: STATIC_GOV_SNAPSHOT, checkedAt: new Date().toISOString(), warnings: ['Upstream feed timed out — showing fallback snapshot.'], sources: ['static-snapshot'] });
+      setErr(`Upstream government feeds are temporarily slow (${e.message}). Showing the latest cached snapshot below — always verify closing dates on the official .gov.in portal.`);
+    } finally { setBusy(false); }
+  };
   useEffect(() => { load(); }, []);
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -62,7 +93,7 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
     <Card className="mb-5 grid min-w-0 gap-3" data-testid="gov-postings">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-medium">Live government job postings</h2>
         <div className="flex gap-2"><Button variant="outline" onClick={load} disabled={busy} data-testid="gov-postings-refresh"><RefreshCw size={15} /> {busy ? 'Checking…' : 'Refresh'}</Button>{list.length > 0 && <Button variant="outline" onClick={csv}>Download CSV</Button>}</div></div>
-      <p className="text-sm text-muted-foreground">Open vacancies with a last date that has not passed, read from public notice feeds on our server (your browser only talks to this site). <b>Always verify on the official notice before applying. Not legal advice.</b> Lesser-known = PSUs, courts, research labs, institutes, regulators and similar roles people often miss.</p>
+      <p className="text-sm text-muted-foreground" data-testid="gov-swr-notice">Aggregated from public feeds — always verify final eligibility and closing dates on the official <code>.gov.in</code> notice. {feed?.checkedAt && <span className="ml-1 font-medium text-foreground" data-testid="gov-last-synced">Last synced: {new Date(feed.checkedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} IST</span>}</p>
       <div className="grid gap-2 rounded-lg border border-primary/40 bg-accent/40 p-3 text-sm" data-testid="gov-resume-banner">
         <label className="flex min-h-11 items-center gap-2 font-medium"><input type="checkbox" checked={rm.on} onChange={(e) => setRm({ ...rm, on: e.target.checked })} data-testid="gov-resume-toggle" /> Match against my resume</label>
         {rSaved ? <p className="text-muted-foreground" data-testid="gov-resume-source">Using your saved resume (My resume, this browser only){facts.degrees.length ? <>: <b>{facts.degrees.join(', ')}</b> → {facts.cadres.slice(0, 5).join(', ')}</> : ''}{facts.years != null ? ` · ${facts.years} yrs experience` : ''}.</p>

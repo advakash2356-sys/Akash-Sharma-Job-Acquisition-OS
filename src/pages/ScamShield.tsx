@@ -1,9 +1,10 @@
-import { AUDIT_FOOTER, downloadCard, redactPii, shareLinks, SITE } from '../lib/shareCard';
+import { AUDIT_FOOTER, SCAM_SHARE_FOOTER, downloadCard, redactPii, shareLinks, SITE } from '../lib/shareCard';
+import { APP_HOST } from '../config/app';
 import { useApp } from '../lib/state';
 import { useRef, useState } from 'react';
 import { ShieldAlert, Share2, Download, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, Input, Label, PageHeader, Textarea } from '../components/ui';
-import { normPhone, scanMessage, shareText, waLink, type ScamResult } from '../lib/scamShield';
+import { extractSenderDomain, normPhone, scanMessage, shareText, waLink, type ScamResult } from '../lib/scamShield';
 import { CREDIT } from '../lib/brand';
 import { checkCin, checkGstin, lookups } from '../lib/employerCheck';
 import { CAP_WITH_GST, RA_LINK, SOURCES as AGENT_SOURCES, checkAgent, type AgentResult } from '../lib/agentCheck';
@@ -25,10 +26,10 @@ function cardPng(r: ScamResult): Promise<Blob | null> {
   g.fillStyle = '#f6f4ef'; g.fillRect(0, 0, 1080, 1080);
   g.fillStyle = COLORS[r.verdict]; g.fillRect(0, 0, 1080, 24);
   g.fillStyle = '#1c1917'; g.font = '600 64px system-ui, sans-serif'; g.fillText('Job offer check', 80, 150);
-  g.fillStyle = COLORS[r.verdict]; g.font = '700 56px system-ui, sans-serif'; g.fillText(r.verdict === 'red' ? 'Serious warning signs' : r.verdict === 'amber' ? 'Warning signs' : 'No warning signs found', 80, 250);
+  g.fillStyle = COLORS[r.verdict]; g.font = '700 44px system-ui, sans-serif'; g.fillText(r.verdict === 'red' ? 'Risk Indicators Detected — Verify Independently' : r.verdict === 'amber' ? 'Warning signs — verify independently' : 'No warning signs found', 80, 250, 920);
   g.fillStyle = '#1c1917'; g.font = '40px system-ui, sans-serif'; r.signs.slice(0, 6).forEach((s, i) => g.fillText(redactPii(`•  ${s.title}`), 80, 360 + i * 70));
   g.font = '600 42px system-ui, sans-serif'; g.fillText('Real employers never ask you to pay for a job.', 80, 860);
-  g.fillStyle = '#57534e'; g.font = '26px system-ui, sans-serif'; g.fillText(AUDIT_FOOTER, 80, 940); g.fillText(CREDIT, 80, 995);
+  g.fillStyle = '#57534e'; g.font = '22px system-ui, sans-serif'; g.fillText(SCAM_SHARE_FOOTER, 80, 940, 920); g.fillText(AUDIT_FOOTER, 80, 995, 920);
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 
@@ -37,10 +38,35 @@ export default function ScamShield() {
   const setMsg = (v: string) => setF((x) => ({ ...x, msg: v })), setEmail = (v: string) => setF((x) => ({ ...x, email: v })), setCompany = (v: string) => setF((x) => ({ ...x, company: v })), setPhone = (v: string) => setF((x) => ({ ...x, phone: v }));
   const [fileMsg, setFileMsg] = useState('');
   const openFile = async (file?: File) => { if (!file) return; setFileMsg('Reading…'); try { const t = await readOfferFile(file, setFileMsg); setMsg(t); setR(null); setFileMsg(`Read ${file.name} on this device.`); } catch (x: any) { setFileMsg(x?.message || 'Could not read the file.'); } };
-  const report = (x: ScamResult) => [`Job offer check: ${x.verdict.toUpperCase()} - ${x.headline}`, '', ...x.signs.map((g) => `- ${g.title}: ${g.detail}`), '', 'What to do:', ...x.advice.map((a) => `- ${a}`), '', 'Warning signs from simple rules, not a finding that anyone is a fraud.', 'Checked free at akash-sharma-job-acquisition-os.vercel.app/scam-shield'].join('\n');
+  const report = (x: ScamResult) => [`Job offer check: ${x.verdict.toUpperCase()} - ${x.headline}`, '', ...x.signs.map((g) => `- ${g.title}: ${g.detail}`), '', 'What to do:', ...x.advice.map((a) => `- ${a}`), '', 'Warning signs from simple rules, not a finding that anyone is a fraud.', `Checked free at ${APP_HOST}/scam-shield`].join('\n');
   const [cin, setCin] = useState(''); const [gst, setGst] = useState(''); const [site, setSite] = useState('');
   const app = useApp(); const verdictRef = useRef<HTMLDivElement>(null); const [analyzing, setAnalyzing] = useState(false); const [r, setR] = useState<ScamResult | null>(null);
-  const runScan = (payload: { message: string; email: string; company: string; phone: string }) => { setAnalyzing(true); const res = scanMessage(payload); setR(res); setTimeout(() => { setAnalyzing(false); verdictRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); }; const [ad, setAd] = useState(''); const [ar, setAr] = useState<AgentResult | null>(null); const [ocr, setOcr] = useState(''); const [list, setList] = useState(load);
+  const FREE_WEBMAIL = new Set(['gmail.com', 'yahoo.com', 'yahoo.co.in', 'outlook.com', 'hotmail.com', 'live.com', 'icloud.com', 'rediffmail.com', 'proton.me', 'protonmail.com']);
+  interface DomainCheckInfo { domain: string; registrationDate: string | null; ageDays: number | null; isNewlyRegistered: boolean; hasMxRecord: boolean; hasDmarc: boolean; riskLevel: 'high' | 'medium' | 'low' | 'unknown'; }
+  const [domainInfo, setDomainInfo] = useState<DomainCheckInfo | null>(null);
+  const [domainBusy, setDomainBusy] = useState(false);
+  const [domainNote, setDomainNote] = useState('');
+  const runScan = (payload: { message: string; email: string; company: string; phone: string }) => {
+    setAnalyzing(true);
+    const res = scanMessage(payload);
+    setR(res);
+    setDomainInfo(null);
+    setDomainNote('');
+    const dom = extractSenderDomain(payload.email, payload.message);
+    if (dom) {
+      if (FREE_WEBMAIL.has(dom)) {
+        setDomainNote(`Sender uses free webmail (${dom}) rather than an official corporate domain.`);
+      } else {
+        setDomainBusy(true);
+        fetch(`/api/check-domain?domain=${encodeURIComponent(dom)}`)
+          .then((resp) => (resp.ok ? resp.json() : Promise.reject(new Error('lookup unavailable'))))
+          .then((data: DomainCheckInfo) => setDomainInfo(data))
+          .catch(() => setDomainNote(`Live domain-age lookup for ${dom} timed out or is temporarily unavailable. Verify the domain independently.`))
+          .finally(() => setDomainBusy(false));
+      }
+    }
+    setTimeout(() => { setAnalyzing(false); verdictRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+  }; const [ad, setAd] = useState(''); const [ar, setAr] = useState<AgentResult | null>(null); const [ocr, setOcr] = useState(''); const [list, setList] = useState(load);
   const p = normPhone(phone); const mine = p ? list.filter((x) => x.n === p) : [];
   const save = (l: typeof list) => { setList(l); localStorage.setItem(KEY, JSON.stringify(l)); };
   const shareCard = async () => { if (!r) return; const b = await cardPng(r); if (!b) return; const f = new File([b], 'job-offer-check.png', { type: 'image/png' });
@@ -64,12 +90,34 @@ export default function ScamShield() {
         {msg.trim().length < 20 && <p id="scam-hint" className="text-sm text-muted-foreground" data-testid="scam-hint">Paste at least 20 characters of the recruiter message to scan.</p>}
       </Card>
       {r && <div ref={verdictRef}><Card className="mb-5 grid gap-3" data-testid="scam-result">
+        {(domainBusy || domainInfo || domainNote) && (
+          <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs" data-testid="domain-age-badge" role="status">
+            {domainBusy && <span>Checking live RDAP registration age &amp; DNS (MX/DMARC)…</span>}
+            {!domainBusy && domainInfo && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={domainInfo.riskLevel === 'high' ? 'danger' : domainInfo.riskLevel === 'low' ? 'primary' : 'gold'}>
+                  Domain Age Check ({domainInfo.domain})
+                </Badge>
+                <span>
+                  {domainInfo.ageDays !== null
+                    ? `Registered ${domainInfo.ageDays} days ago${domainInfo.registrationDate ? ` (${domainInfo.registrationDate})` : ''}`
+                    : 'Registration date unavailable via RDAP'}
+                  {' · '}
+                  {domainInfo.hasMxRecord ? 'MX record present' : 'No MX record'}
+                  {' · '}
+                  {domainInfo.hasDmarc ? 'DMARC record present' : 'No DMARC record'}
+                </span>
+              </div>
+            )}
+            {!domainBusy && domainNote && <span className="text-muted-foreground">{domainNote}</span>}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3"><span className="h-4 w-4 rounded-full" style={{ background: COLORS[r.verdict] }} /><Badge tone={r.verdict === 'red' ? 'danger' : r.verdict === 'amber' ? 'gold' : 'primary'}><span data-testid="scam-verdict">{r.verdict === 'red' ? 'Red' : r.verdict === 'amber' ? 'Amber' : 'Green'}</span></Badge><p className="font-medium">{r.headline}</p></div>
         {r.signs.length > 0 && <ul className="grid gap-2">{r.signs.map((s, i) => <li key={i} className="rounded-lg border border-border p-3 text-sm"><b style={{ color: COLORS[s.level] }}>{s.title}</b> · {s.detail}{s.match && <span className="mt-1 block text-xs text-muted-foreground">Found: "{s.match}"</span>}</li>)}</ul>}
         <div className="text-sm"><b>What to do</b><ul className="mt-1 list-disc pl-5">{r.advice.map((a) => <li key={a}>{a}</li>)}</ul></div>
         <div className="flex flex-wrap gap-2"><a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" href={waLink(shareText(r))} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Warn friends on WhatsApp</a>
           <Button variant="outline" onClick={shareCard}><Download size={15} /> Share card (image)</Button>
-          <Button variant="outline" data-testid="scam-card-wide" onClick={() => downloadCard({ size: 'wide', accent: COLORS[r.verdict], title: 'Job offer check', headline: r.verdict === 'red' ? 'Serious warning signs' : r.verdict === 'amber' ? 'Warning signs' : 'No warning signs found', lines: r.signs.slice(0, 4).map((x) => '•  ' + x.title), footer: [AUDIT_FOOTER, CREDIT] }, 'job-offer-check')}><Download size={15} /> Wide card 1200×630</Button>
+          <Button variant="outline" data-testid="scam-card-wide" onClick={() => downloadCard({ size: 'wide', accent: COLORS[r.verdict], title: 'Job offer check', headline: r.verdict === 'red' ? 'Serious warning signs' : r.verdict === 'amber' ? 'Warning signs' : 'No warning signs found', lines: r.signs.slice(0, 4).map((x) => '•  ' + x.title), footer: [SCAM_SHARE_FOOTER, AUDIT_FOOTER] }, 'job-offer-check')}><Download size={15} /> Wide card 1200×630</Button>
           <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" data-testid="scam-linkedin" href={shareLinks(SITE + '/scam-shield', '').linkedin} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Share on LinkedIn</a>
           <Button variant="outline" onClick={() => downloadText('job-offer-check.txt', report(r))} data-testid="scam-download"><Download size={15} /> Download report</Button>
           <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" href={mailtoLink('Job offer check: ' + r.verdict, report(r))} data-testid="scam-mailto"><Mail size={15} /> Email it</a></div>

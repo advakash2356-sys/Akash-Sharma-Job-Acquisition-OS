@@ -1,5 +1,6 @@
 import { AUDIT_FOOTER, downloadCard, shareLinks, SITE } from '../lib/shareCard';
 import { MONETIZATION } from '../config/monetization';
+import { GOODWILL_COPY } from '../config/app';
 import { useApp } from '../lib/state';
 import { useState } from 'react';
 import { FileSearch, Upload } from 'lucide-react';
@@ -53,13 +54,13 @@ function PeakAnxietyCard({ clauses, onFeedback }: { clauses: Clause[]; onFeedbac
         ) : (
           <Button size="sm" onClick={onFeedback}>{cfg.tripwire.label}</Button>
         ))}
-        {cfg.legalReferral.enabled && (cfg.legalReferral.url ? (
-          <a href={cfg.legalReferral.url} target="_blank" rel="sponsored noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3.5 text-xs font-medium hover:bg-muted">{cfg.legalReferral.label}</a>
+        {cfg.careerCoachReferral.enabled && (cfg.careerCoachReferral.url ? (
+          <a href={cfg.careerCoachReferral.url} target="_blank" rel="sponsored noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3.5 text-xs font-medium hover:bg-muted">{cfg.careerCoachReferral.label}</a>
         ) : (
-          <Button size="sm" variant="outline" onClick={onFeedback}>{cfg.legalReferral.label}</Button>
+          <Button size="sm" variant="outline" onClick={onFeedback}>{cfg.careerCoachReferral.label}</Button>
         ))}
       </div>
-      {(!cfg.tripwire.url || !cfg.legalReferral.url) && <p className="text-xs text-muted-foreground">{cfg.tripwire.comingSoonNote}</p>}
+      {(!cfg.tripwire.url || !cfg.careerCoachReferral.url) && <p className="text-xs text-muted-foreground">{cfg.tripwire.comingSoonNote}</p>}
     </div>
   );
 }
@@ -83,6 +84,7 @@ export default function OfferShield() {
     <>
       <PageHeader eyebrow="Free · runs in your browser" title="Offer Shield: read an offer letter before you sign" subtitle="Upload a PDF, Word file, scan or photo of an offer. It flags bonds, non-competes, long notice, clawbacks and held documents, and estimates your monthly in-hand pay. Compare two offers side by side. Nothing leaves this device." />
       <p className="mb-5 rounded-2xl border border-border bg-muted/50 px-4 py-3 text-sm" data-testid="offer-disclaimer">{DISCLAIMER}</p>
+      <div role="note" data-testid="offer-bci-disclaimer" className="mb-4 rounded-lg border border-border bg-muted/50 px-3.5 py-2.5 text-xs text-muted-foreground"><b>Educational awareness only:</b> {DISCLAIMER}</div>
       <LocalNote onClear={() => { clearPersisted('jaos_offer_onestop', 'jaos_steps_offer'); location.reload(); }} />
             <Steps id="offer" title="Check your offer in 4 steps" steps={[{ title: 'Upload or paste the offer letter', body: 'PDF, Word, scan or photo.' }, { title: 'Upload or paste the email it came with', body: "Add the sender's address and the company name too." }, { title: 'Press "Check both together"', body: 'Then read the red flags for each document and the overall verdict.' }, { title: 'Save or email the report', body: 'Download it, then attach it in your own email app.' }]} />
       <Card className="mb-5 grid min-w-0 gap-3" data-testid="offer-onestop"><h2 className="text-xl font-medium">One-stop check: offer letter + email</h2>
@@ -134,6 +136,7 @@ export default function OfferShield() {
                 <Button size="sm" variant="outline" onClick={() => app?.go('overview')}>Save audit to free account</Button>
               </div>
             )}
+            {(res[i].clauses.length > 0 || res[i].pay) && <p className="text-xs text-muted-foreground" data-testid="offer-goodwill-note">{GOODWILL_COPY}</p>}
             <PeakAnxietyCard clauses={res[i].clauses} onFeedback={() => app?.go('feedback')} />
             {res[i].clauses.length > 0 && <ul className="grid gap-2" data-testid={`clauses-${i}`}>{res[i].clauses.map((c, k) => <li key={k} className="min-w-0 rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]"><div className="flex flex-wrap items-center gap-2"><Badge tone={tone(c.risk)}>{c.risk === 'red' ? 'Look closely' : c.risk === 'amber' ? 'Ask about it' : 'Note'}</Badge><b>{c.kind}</b>{c.detail && <span className="text-muted-foreground">· {c.detail}</span>}</div><p className="mt-1"><LinkifiedText text={c.why} /></p><p className="mt-1 text-xs text-muted-foreground">"{c.sentence}"</p></li>)}</ul>}
             {s[i].text.trim() && !res[i].clauses.length && <p className="text-sm text-muted-foreground">No clauses matched these rules. That does not mean there are none; read it fully.</p>}

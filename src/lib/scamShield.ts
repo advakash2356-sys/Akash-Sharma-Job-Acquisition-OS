@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from '../config/app';
 import { reEscape } from './reEscape';
 /** Scam Shield: browser-only warning-sign checks on a recruiter message. Rules only, no AI, nothing sent anywhere.
  *  Built by Akash Sync Agent. Free-mail list: subset of Kikobeats/free-email-domains (MIT). */
@@ -122,14 +123,14 @@ export function scanMessage(input: ScamInput): ScamResult {
   const tg = m(TOO_GOOD, t); if (tg) signs.push({ level: 'amber', title: 'Pay looks too good', detail: 'Very high pay for easy work is a common lure.', match: tg });
   const reds = signs.filter((s) => s.level === 'red').length, ambers = signs.length - reds;
   const verdict = reds ? 'red' : ambers ? 'amber' : 'green';
-  const headline = verdict === 'red' ? `${reds + ambers} warning sign${reds + ambers > 1 ? 's' : ''}, including a serious one. Do not pay or share details.` : verdict === 'amber' ? `${ambers} warning sign${ambers > 1 ? 's' : ''} found. Check before you reply.` : 'No warning signs found by these rules. Still check the job on the company\'s own site.';
+  const headline = verdict === 'red' ? `Risk Indicators Detected (${reds + ambers} signal${reds + ambers > 1 ? 's' : ''}) — Verify Independently via Official Channels.` : verdict === 'amber' ? `${ambers} warning sign${ambers > 1 ? 's' : ''} found. Check before you reply.` : 'No warning signs found by these rules. Still check the job on the company\'s own site.';
   const advice = verdict === 'green' ? ['Find the same job on the company\'s official careers page.', 'Never pay money to apply or attend an interview.']
     : ['Do not pay any fee or share OTP, bank or ID copies.', 'Find the job on the company\'s official careers page and contact them from there.', 'Report fraud at cybercrime.gov.in or call 1930 (India). For calls using Naukri\'s name, Naukri asks people to write to compliance@naukri.com.'];
   return { verdict, signs, headline, advice };
 }
 
 /** Plain text for a WhatsApp share. No message text or personal data is included. */
-export function shareText(r: ScamResult, url = 'https://akash-sharma-job-acquisition-os.vercel.app/scam-shield') {
+export function shareText(r: ScamResult, url = `${APP_BASE_URL}/scam-shield`) {
   const tag = r.verdict === 'red' ? '🔴 Serious warning signs' : r.verdict === 'amber' ? '🟠 Warning signs' : '🟢 No warning signs found';
   return `Job offer check: ${tag}\n${r.signs.slice(0, 4).map((s) => `• ${s.title}`).join('\n')}\nReal employers never ask you to pay for a job.\nCheck a message free: ${url}`;
 }
@@ -137,3 +138,13 @@ export const waLink = (text: string) => `https://wa.me/?text=${encodeURIComponen
 
 /** Indian phone numbers normalised to last 10 digits, for the user's own reported-numbers list. */
 export const normPhone = (p = '') => { const d = p.replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
+
+/** Extracts the first sender email domain from an explicit email input or pasted message text. */
+export function extractSenderDomain(email = '', message = ''): string | null {
+  const candidates = [email, ...((message.match(/[a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,})/gi) || []))].filter(Boolean);
+  for (const item of candidates) {
+    const m = String(item).trim().toLowerCase().match(/@([a-z0-9.-]+\.[a-z]{2,})$/);
+    if (m?.[1]) return m[1];
+  }
+  return null;
+}
