@@ -22,7 +22,7 @@ const SPAMMY = /\b(viagra|casino|crypto ?(giveaway|airdrop)|loan offer|escort|po
 
 const PII_UPI_RE = /\b[a-z0-9._-]{2,}@(?:ok(?:axis|hdfcbank|icici|sbi)|ybl|ibl|axl|paytm|upi|apl|fbl|jupiteraxis|pingpay|waaxis|wahdfcbank|waicici|wasbi|airtel|icici|sbi|hdfcbank|axisbank|kotak|indus|rbl|yesbank)\b/gi;
 const PII_EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-const PII_PHONE_RE = /(?:\+?91[\s-]?)?[6-9]\d{9}\b|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/g;
+const PII_PHONE_RE = /(?<!\d)(?:(?:\+?91[\s.-]?|0)[6-9]\d{4}[\s.-]?\d{5}|(?:\+?91[\s.-]?|0)[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|[6-9]\d{4}[\s.-]?\d{5}|[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})(?!\d)/g;
 
 /**
  * Strips phone numbers, email addresses, and UPI IDs from public feedback/comment text

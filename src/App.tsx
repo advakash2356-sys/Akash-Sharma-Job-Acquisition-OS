@@ -6,8 +6,9 @@ import { emptyProfile, type Job, type Profile } from './types';
 import { Ctx, type PageId } from './lib/state';
 import { funnel, getIdToken, getSession, isClientId, loadClientId, pingVisit, watchAuth, type AuthUser } from './lib/googleAuth';
 import { candidateOf } from './lib/jobSearch';
-import SignInGate, { SignInUnavailable } from './components/SignInGate';
-import ReauthPrompt from './components/ReauthPrompt';
+const SignInGate = lazy(() => import('./components/SignInGate'));
+const SignInUnavailable = lazy(() => import('./components/SignInGate').then((m) => ({ default: m.SignInUnavailable })));
+const ReauthPrompt = lazy(() => import('./components/ReauthPrompt'));
 import { JOBS_KEY, PROFILE_KEY, scoped } from './lib/storage';
 import { setKeyNamespace } from './lib/userApiKey';
 import { useLocalState } from './lib/useLocalState';
@@ -29,7 +30,7 @@ const Employers = lazy(() => import('./pages/Employers'));
 const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
 const Contact = lazy(() => import('./pages/Contact'));
 import ErrorBoundary from './components/ErrorBoundary';
-import DeleteDataButton from './components/DeleteDataButton';
+const DeleteDataButton = lazy(() => import('./components/DeleteDataButton'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 import { CREDIT, COPYRIGHT, PAGE_META, PUBLIC_PAGES, SITE_URL } from './lib/brand';
 import { GOODWILL_COPY } from './config/app';
@@ -51,7 +52,7 @@ const H1bSprint = lazy(() => import('./pages/H1bSprint'));
 const GovJobs = lazy(() => import('./pages/GovJobs'));
 const Finder = lazy(() => import('./pages/Finder'));
 const VoicePractice = lazy(() => import('./pages/VoicePractice'));
-import FlowStepper from './components/FlowStepper';
+const FlowStepper = lazy(() => import('./components/FlowStepper'));
 
 const Crash = (): React.ReactElement => { throw new Error('Test crash (dev only)'); };
 const PAGE_IDS = ['finder', 'setup', 'overview', 'jobs', 'interviews', 'resume', 'tailor', 'outreach', 'salary', 'insights', 'privacy', 'settings', 'about', 'terms', 'feedback', 'job', 'security', 'accessibility', 'prep', 'tracker', 'profilematch', 'scam-shield', 'offer-shield', 'remote-kit', 'h1b-sprint', 'gov-jobs', 'voice-practice', 'employers', 'refund-policy', 'contact'];
@@ -320,7 +321,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
         {dark ? <Sun size={17} /> : <Moon size={17} />} {dark ? 'Light theme' : 'Dark theme'}
       </button>
       {isAdmin && <a href="/admin" data-testid="admin-link" className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-primary hover:bg-muted"><ShieldCheck size={17} /> Admin</a>}
-      <DeleteDataButton variant="link" />
+      <Suspense fallback={null}><DeleteDataButton variant="link" /></Suspense>
       <div className="px-2.5 text-xs text-muted-foreground"><button onClick={() => go('about')} className="cursor-pointer hover:text-primary">{CREDIT}</button> · <button onClick={() => go('terms')} className="cursor-pointer hover:text-primary">Terms</button><div className="mt-0.5">{COPYRIGHT}</div></div>
     </nav>
   );
@@ -330,20 +331,20 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   // Account-gated pages require Google sign-in + compliance gate; public tools & info pages stay open with 4-pillar sidebar + lock icons.
   if (!user && !isPublic(page)) {
     if (gate === null) return <div className="min-h-screen bg-background" />;
-    return gate ? <SignInGate openPrivacy={() => go('privacy')} openTerms={() => go('terms')} back={leave} /> : <SignInUnavailable back={leave} />;
+    return <Suspense fallback={null}>{gate ? <SignInGate openPrivacy={() => go('privacy')} openTerms={() => go('terms')} back={leave} /> : <SignInUnavailable back={leave} />}</Suspense>;
   }
 
   return (
     <Ctx.Provider value={{ profile, setProfile, jobs, setJobs, page, go, selectedJobId, hasResume, user }}>
       <div className="app-bg" aria-hidden="true" />
-      <ReauthPrompt />
+      <Suspense fallback={null}><ReauthPrompt /></Suspense>
       <div className="min-h-screen lg:grid lg:grid-cols-[276px_1fr]">
         <aside className="sticky top-0 hidden h-screen p-4 lg:block"><div className="glass h-full overflow-hidden rounded-[28px]">{sidebar}</div></aside>
 
         <header className="glass sticky top-3 z-30 mx-3 mt-3 flex items-center justify-between rounded-full py-2 pl-5 pr-2 lg:hidden">
           <button onClick={leave} className="display text-2xl cursor-pointer">Job Acquisition OS</button>
           <span className="flex items-center">
-            <DeleteDataButton variant="icon" />
+            <Suspense fallback={null}><DeleteDataButton variant="icon" /></Suspense>
             <button onClick={() => setMenu(true)} aria-label="Open menu" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-muted cursor-pointer"><Menu size={20} /></button>
           </span>
         </header>
@@ -358,7 +359,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
         )}
 
         <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8 lg:py-12">
-          {!isPublic(page) && page !== 'notfound' && <FlowStepper />}
+          {!isPublic(page) && page !== 'notfound' && <Suspense fallback={null}><FlowStepper /></Suspense>}
           <div key={page} className="stagger min-h-[75svh]">
             <ErrorBoundary key={page}>
               <Suspense fallback={<PageSkeleton />}>

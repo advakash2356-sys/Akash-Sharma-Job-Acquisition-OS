@@ -6,10 +6,15 @@ const MAX_BODY = 200_000; // characters of JSON; a long resume plus a job descri
 const AI_WINDOW_MS = 60_000, AI_MAX = 30; // AI calls per client per minute (best effort: in-memory per instance)
 const aiHits = new Map<string, number[]>();
 
-// Trust Vercel-set headers; the first X-Forwarded-For value is client-spoofable.
+// Trust Vercel-set headers ONLY on Vercel (where the edge overwrites them); locally prefer socket remoteAddress so spoofed headers cannot bypass rate limits.
 export const clientIp = (h: any, fallback?: string) => {
+  if (process.env.VERCEL === "1") {
+    const v = h?.["x-vercel-forwarded-for"] || h?.["x-real-ip"];
+    if (v) return String(v).split(",")[0].trim();
+  }
+  if (fallback) return String(fallback).trim();
   const xff = String(h?.["x-forwarded-for"] || "").split(",").map((v) => v.trim()).filter(Boolean);
-  return String(h?.["x-vercel-forwarded-for"] || h?.["x-real-ip"] || xff[xff.length - 1] || fallback || "anon").split(",")[0].trim();
+  return xff[xff.length - 1] || "anon";
 };
 
 /** Browsers send Origin on POST: only this site (and its previews / local dev) may call the API from a web page. */

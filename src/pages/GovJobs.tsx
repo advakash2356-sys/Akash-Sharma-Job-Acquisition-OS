@@ -1,9 +1,9 @@
 import { CountryComingSoon, SourceDirectory } from '../components/GovCountry';
 import { COUNTRIES, PROVIDERS, type CountryCode } from '../lib/gov/providers';
-import { GovPostings } from '../components/GovPostings';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { INDIAN_STATES_AND_UTS } from '../lib/gov/states';
 import { MONETIZATION } from '../config/monetization';
-import { useEffect, useMemo, useState } from 'react';
+const GovPostings = lazy(() => import('../components/GovPostings').then((m) => ({ default: m.GovPostings })));
 import { useApp } from '../lib/state';
 import { prefillGov, profileKeywords } from '../lib/gov/shared';
 import { RefreshCw } from 'lucide-react';

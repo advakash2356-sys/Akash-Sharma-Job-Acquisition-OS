@@ -59,29 +59,101 @@ function loadGsi(): Promise<any> {
   return scriptP;
 }
 
-/** Renders Google's official button into `el`. Calls onError with a short message on failure. */
-export async function renderGoogleButton(el: HTMLElement, onError: (m: string) => void, extra: () => { consent: boolean; mobile: string; consentAt?: string; consentVersion?: string } = () => ({ consent: true, mobile: '' }), o: { prompt?: boolean; width?: number } = {}) {
+const GOOGLE_G_SVG =
+  '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" class="shrink-0">' +
+  '<path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>' +
+  '<path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>' +
+  '<path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.69 9c0-.6.1-1.18.28-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33z"/>' +
+  '<path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>' +
+  '</svg>';
+
+/**
+ * Renders a CSP-clean, first-party "Continue with Google" button into `el` (no GSI inline styles
+ * or renderButton iframe) and triggers Google's OAuth 2.0 popup on click, verified server-side
+ * by /api/auth/google. Calls onError with a short message on failure.
+ */
+export async function renderGoogleButton(
+  el: HTMLElement,
+  onError: (m: string) => void,
+  extra: () => { consent: boolean; mobile: string; consentAt?: string; consentVersion?: string } = () => ({ consent: true, mobile: '' }),
+  _o: { prompt?: boolean; width?: number } = {},
+) {
   CLIENT_ID = await loadClientId();
   if (!isClientId(CLIENT_ID)) return onError('Google sign-in is not set up on this site yet.');
-  try {
-    const google = await loadGsi();
-    google.accounts.id.initialize({ use_fedcm_for_prompt: true,
-      client_id: CLIENT_ID,
-      callback: async (resp: { credential?: string }) => {
-        try {
-          const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential, ...extra(), deviceId: deviceId(), fp: lightFingerprint(), source: firstSource() }) });
-          const d = await r.json().catch(() => ({}));
-          if (!r.ok) return onError(d.error || 'Sign-in could not be verified.');
-          localStorage.setItem(SESSION_KEY, JSON.stringify({ uid: d.sub, name: d.name, email: d.email, photo: d.picture }));
-          setIdToken(resp.credential || '');
-          try { localStorage.setItem('jaos_visit_v1', new Date().toDateString()); } catch { /* ignore */ }
-          window.dispatchEvent(new Event(EVT));
-        } catch { onError('Network error while verifying sign-in.'); }
-      },
-    });
-    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', ...(o.width ? { width: o.width } : {}) });
-    if (o.prompt) try { google.accounts.id.prompt(); } catch { /* the button is still there */ }
-  } catch { onError('Could not load Google sign-in. Check your connection or ad blocker.'); }
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.setAttribute('data-testid', 'google-signin-button');
+  btn.className =
+    'inline-flex min-h-11 w-full max-w-sm cursor-pointer items-center justify-center gap-3 rounded-full border border-border bg-card-solid px-5 py-2.5 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-70';
+  btn.innerHTML = GOOGLE_G_SVG + '<span>Continue with Google</span>';
+
+  let busy = false;
+  btn.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    onError('');
+    try {
+      const google = await loadGsi();
+      if (!google?.accounts?.oauth2?.initTokenClient) {
+        throw new Error('oauth2');
+      }
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: 'openid email profile',
+        callback: async (resp: { access_token?: string; error?: string; error_description?: string }) => {
+          try {
+            if (resp.error || !resp.access_token) {
+              if (resp.error !== 'popup_closed_by_user') {
+                onError(resp.error_description || 'Google sign-in was cancelled or blocked.');
+              }
+              return;
+            }
+            const r = await fetch('/api/auth/google', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                accessToken: resp.access_token,
+                ...extra(),
+                deviceId: deviceId(),
+                fp: lightFingerprint(),
+                source: firstSource(),
+              }),
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) return onError(d.error || 'Sign-in could not be verified.');
+            localStorage.setItem(SESSION_KEY, JSON.stringify({ uid: d.sub, name: d.name, email: d.email, photo: d.picture }));
+            setIdToken(resp.access_token);
+            try { localStorage.setItem('jaos_visit_v1', new Date().toDateString()); } catch { /* ignore */ }
+            window.dispatchEvent(new Event(EVT));
+          } catch {
+            onError('Network error while verifying sign-in.');
+          } finally {
+            busy = false;
+            btn.disabled = false;
+          }
+        },
+        error_callback: (err: { type?: string }) => {
+          busy = false;
+          btn.disabled = false;
+          if (err?.type === 'popup_failed_to_open') {
+            onError('Sign-in popup was blocked by your browser. Allow popups for this site and try again.');
+          } else if (err?.type !== 'popup_closed') {
+            onError('Could not complete Google sign-in. Try again.');
+          }
+        },
+      });
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+    } catch {
+      busy = false;
+      btn.disabled = false;
+      onError('Could not load Google sign-in. Check your connection or ad blocker.');
+    }
+  });
+
+  el.innerHTML = '';
+  el.appendChild(btn);
 }
 
 /** Ends the local session only. Your saved data stays on this device. */

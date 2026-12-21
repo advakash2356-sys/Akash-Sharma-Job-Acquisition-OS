@@ -20,10 +20,11 @@ export const govTrack = (p: { title: string; org: string; employmentType?: strin
 export interface GovPosting { id: string; title: string; org: string; state: string; location: string; lastDate: string; startDate?: string; pay: string; vacancies: string; eligibility: string; noticeUrl: string; official: boolean; applyUrl?: string; postedAt: string; source: string; lesserKnown: boolean; verifiedAt: string; level?: string; employmentType?: string; trust?: string; maxAge?: number; minAge?: number; eduTags?: string[] }
 interface Feed { postings: GovPosting[]; unverified?: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[] }
 const GOV_CACHE_KEY = 'jaos_gov_feed_cache_v1';
-const STATIC_GOV_SNAPSHOT: GovPosting[] = [
-  { id: 'static-upsc-cse', title: 'UPSC Civil Services & Combined Recruitment Examinations', org: 'Union Public Service Commission (UPSC)', state: 'All India', location: 'All India', lastDate: '2027-03-31', pay: 'Level 10+ (7th CPC)', vacancies: 'See official notice', eligibility: 'Graduate (verify official UPSC notification)', noticeUrl: 'https://upsc.gov.in/examinations/active-examinations', official: true, postedAt: '2026-12-01', source: 'static-snapshot', lesserKnown: false, verifiedAt: '2026-12-21', trust: 'official' },
-  { id: 'static-ssc-calendar', title: 'SSC Combined Graduate Level (CGL) & Selection Posts', org: 'Staff Selection Commission (SSC)', state: 'All India', location: 'All India', lastDate: '2027-03-31', pay: 'Level 4 to Level 8 (7th CPC)', vacancies: 'See official notice', eligibility: '10th / 12th / Graduate (verify official SSC notice)', noticeUrl: 'https://ssc.gov.in/', official: true, postedAt: '2026-12-01', source: 'static-snapshot', lesserKnown: false, verifiedAt: '2026-12-21', trust: 'official' },
-  { id: 'static-ncs-gov', title: 'National Career Service (NCS) Verified Government Vacancies', org: 'Ministry of Labour & Employment', state: 'All India', location: 'All India', lastDate: '2027-03-31', pay: 'As per respective department norms', vacancies: 'Ongoing listings', eligibility: 'Check individual ministry/state portal notice', noticeUrl: 'https://www.ncs.gov.in/', official: true, postedAt: '2026-12-01', source: 'static-snapshot', lesserKnown: true, verifiedAt: '2026-12-21', trust: 'official' },
+const OFFICIAL_PORTALS_FALLBACK = [
+  { name: 'Union Public Service Commission (UPSC)', desc: 'Civil Services, Combined Defence, Engineering & central recruitment notices', url: 'https://upsc.gov.in/' },
+  { name: 'Staff Selection Commission (SSC)', desc: 'CGL, CHSL, MTS, Selection Posts & central government vacancies', url: 'https://ssc.gov.in/' },
+  { name: 'National Career Service (NCS)', desc: 'Ministry of Labour & Employment national government job portal', url: 'https://www.ncs.gov.in/' },
+  { name: 'India.gov.in — Labour & Employment', desc: 'Official Government of India directory of central & state job portals', url: 'https://www.india.gov.in/topics/labour-employment' },
 ];
 const loadCachedGovFeed = (): Feed | null => {
   try {
@@ -60,12 +61,21 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
         try { localStorage.setItem(GOV_CACHE_KEY, JSON.stringify(j)); } catch { /* ignore */ }
       } else {
         const cached = loadCachedGovFeed();
-        setFeed(cached || { postings: STATIC_GOV_SNAPSHOT, checkedAt: j.checkedAt || new Date().toISOString(), warnings: ['Showing cached static snapshot while upstream feeds refresh.'], sources: ['static-snapshot'] });
+        if (cached) {
+          setFeed(cached);
+        } else {
+          setFeed({ postings: [], checkedAt: j.checkedAt || new Date().toISOString(), warnings: ['Live upstream feeds returned no active postings right now.'], sources: Array.isArray(j.sources) ? j.sources : [] });
+        }
       }
     } catch (e: any) {
       const cached = loadCachedGovFeed();
-      setFeed(cached || { postings: STATIC_GOV_SNAPSHOT, checkedAt: new Date().toISOString(), warnings: ['Upstream feed timed out — showing fallback snapshot.'], sources: ['static-snapshot'] });
-      setErr(`Upstream government feeds are temporarily slow (${e.message}). Showing the latest cached snapshot below — always verify closing dates on the official .gov.in portal.`);
+      if (cached) {
+        setFeed(cached);
+        setErr(`Live feed is temporarily slow (${e.message}). Showing your browser's previously synced real postings — verify closing dates on the official .gov.in notice.`);
+      } else {
+        setFeed(null);
+        setErr(`Live government feed is temporarily unavailable (${e.message}). Browse the official portals below or retry.`);
+      }
     } finally { setBusy(false); }
   };
   useEffect(() => { load(); }, []);
@@ -154,6 +164,31 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
       {err && <p className="text-sm text-danger" role="alert">{err}</p>}
       <PinnedPortals />
       {feed && <p className="text-xs text-muted-foreground" data-testid="gov-postings-meta">{list.length} of {feed.postings.length} open postings · checked {new Date(feed.checkedAt).toLocaleString('en-IN')} · sources: {feed.sources.join('; ')}{feed.warnings.length ? ` · some sources unavailable: ${feed.warnings.join('; ')}` : ''}</p>}
+      {err && (
+        <div role="alert" data-testid="gov-feed-error" className="rounded-lg border border-border bg-muted/50 p-4 text-sm">
+          <p className="font-medium text-foreground">{err}</p>
+          {!feed && (
+            <div className="mt-3 grid gap-2" data-testid="gov-portals-fallback">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Official Government Portals (check live notices directly)</p>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {OFFICIAL_PORTALS_FALLBACK.map((portal) => (
+                  <li key={portal.url} className="rounded-lg border border-border bg-card-solid p-3">
+                    <a className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline" href={portal.url} target="_blank" rel="noopener noreferrer">
+                      {portal.name} <ExternalLink size={14} />
+                    </a>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{portal.desc}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2">
+                <Button variant="outline" onClick={load} disabled={busy} data-testid="gov-retry-live">
+                  <RefreshCw size={15} /> {busy ? 'Retrying…' : 'Retry live feed'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {!feed && !err && <div className="h-40 animate-pulse rounded-lg bg-muted" aria-label="Loading postings" />}
       <ul className="grid gap-3">{list.slice(0, 120).map((p) => { const left = daysLeft(p.lastDate); return (
         <li key={p.id} className="min-w-0 rounded-lg border border-border p-3 [overflow-wrap:anywhere]" data-testid="gov-posting">

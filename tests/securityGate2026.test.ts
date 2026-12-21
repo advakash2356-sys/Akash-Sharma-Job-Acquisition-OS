@@ -223,7 +223,11 @@ test("P1 fixes: 36 Indian States & UTs, duplicate title/org dedupe, and share-ca
   assert.ok(!redacted.includes("Rahul Sharma"));
 });
 
-import { validateHostname } from '../api/_lib/domainCheck.ts';
+import { classifyDomainRisk, validateHostname } from '../api/_lib/domainCheck.ts';
+import { clientIp } from '../server/guard.ts';
+import { checkLink, privateIp } from '../server/linkCheck.ts';
+import { CONSENT_TEXT } from '../src/lib/consent.ts';
+import { normalizeConfusables } from '../src/lib/verdictGuard.ts';
 import { stripFeedbackPii } from '../server/community.ts';
 import { MONETIZATION } from '../src/config/monetization.ts';
 import { COPYRIGHT } from '../src/lib/brand.ts';
@@ -290,4 +294,75 @@ test('Phase 1 Gate 11: Gov Jobs deduplicates ITAT Member and Ali Yavar Jung Inst
 test('Phase 1 Gate 12: BCI & brand separation (no Adv. title in brand copyright, no lawyer referral in Offer Shield)', () => {
   assert.doesNotMatch(COPYRIGHT, /\bAdv\.|Advocate/i);
   assert.doesNotMatch(JSON.stringify(MONETIZATION.offerShield), /lawyer|advocate/i);
+});
+
+test('QA Fix L3: /feedback PII stripping catches spaced, hyphenated, and 0-prefixed Indian phone numbers', () => {
+  const variants = [
+    '+91 98765 43210',
+    '+91-98765-43210',
+    '98765-43210',
+    '98765 43210',
+    '098765 43210',
+    '098765-43210',
+  ];
+  for (const num of variants) {
+    const res = stripFeedbackPii(`Please call ${num} for details`);
+    assert.ok(res.strippedCount >= 1, `expected strip for ${num}`);
+    assert.ok(!res.cleaned.includes('98765'), `leaked digits for ${num}: ${res.cleaned}`);
+    assert.ok(res.cleaned.includes('[redacted]'), `missing marker for ${num}`);
+  }
+});
+
+test('QA Fix L5: Optional CV consent label has no leading asterisk', () => {
+  assert.ok(!CONSENT_TEXT.cv.startsWith('*'));
+});
+
+test('QA Fix L6: clientIp ignores spoofed Vercel headers locally and prefers socket fallback', () => {
+  const prev = process.env.VERCEL;
+  try {
+    delete process.env.VERCEL;
+    assert.equal(
+      clientIp({ 'x-vercel-forwarded-for': '1.2.3.4', 'x-real-ip': '5.6.7.8', 'x-forwarded-for': '9.9.9.9' }, '127.0.0.1'),
+      '127.0.0.1'
+    );
+    process.env.VERCEL = '1';
+    assert.equal(
+      clientIp({ 'x-vercel-forwarded-for': '203.0.113.42' }, '127.0.0.1'),
+      '203.0.113.42'
+    );
+  } finally {
+    if (prev === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prev;
+  }
+});
+
+test('QA Fix L7 & L9: SSRF blocks 6to4 IPv6 (2002:7f00::1) and NAT64; checkLink rejects http://', async () => {
+  for (const ip of ['2002:7f00::1', '2002:a9fe:a9fe::1', '64:ff9b::127.0.0.1', '100::1', '2001:db8::1']) {
+    assert.equal(isPrivateIp(ip), true, `safeFetch should block ${ip}`);
+    assert.equal(privateIp(ip), true, `linkCheck should block ${ip}`);
+  }
+  await assert.rejects(() => checkLink('http://example.com/job/123'), (err: any) => err?.status === 400);
+});
+
+test('QA Fix L8: Cyrillic homoglyph obfuscation of security deposit / registration fee still triggers Red', () => {
+  // Uses Cyrillic е (U+0435), с (U+0441), у (U+0443), р (U+0440), о (U+043E), а (U+0430)
+  const cyrillicDeposit = 's\u0435\u0441urit\u0443 d\u0435\u0440\u043Esit';
+  assert.equal(normalizeConfusables(cyrillicDeposit), 'security deposit');
+  const scam = scanMessage({ message: `Congratulations! Pay Rs 2500 ${cyrillicDeposit} via UPI today to confirm your interview slot.` });
+  assert.equal(scam.verdict, 'red');
+  const offer = scanOffer(`You must pay a ${cyrillicDeposit} of Rs 5000 before joining the company.`);
+  assert.ok(offer.some((c) => c.risk === 'red'), 'Offer Shield should flag Cyrillic security deposit as red');
+});
+
+test('QA Fix L11: Established domains (>=365d, e.g. tcs.co.in) without MX/DMARC are not flagged high risk', () => {
+  assert.equal(classifyDomainRisk(5000, false, false, true), 'low');
+  assert.equal(classifyDomainRisk(365, false, false, true), 'low');
+  assert.equal(classifyDomainRisk(20, true, true, true), 'high');
+  assert.equal(classifyDomainRisk(20, false, false, true), 'high');
+});
+
+test('QA Fix M3: Offer Shield non-compete clause links to live indiacode.gov.in Contract Act page', () => {
+  const clauses = scanOffer('You shall not join any competitor for 12 months after leaving the company.');
+  const nc = clauses.find((c) => c.kind === 'Non-compete');
+  assert.ok(nc && nc.why.includes('https://indiacode.gov.in/items/bed694e8-33e7-4d81-94f8-fb894b85f111'));
 });

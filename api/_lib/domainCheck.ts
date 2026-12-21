@@ -123,6 +123,25 @@ async function fetchDnsJson(name: string, type: "MX" | "TXT"): Promise<any | nul
   }
 }
 
+/**
+ * Pure risk classifier: reserves "high" for newly registered domains (<90d) or <1y domains
+ * lacking both MX and DMARC. Established domains (>=365d, e.g. tcs.co.in) are never flagged
+ * "high" solely for missing MX/DMARC records.
+ */
+export function classifyDomainRisk(
+  ageDays: number | null,
+  hasMxRecord: boolean,
+  hasDmarc: boolean,
+  hasDnsResponse: boolean
+): DomainCheckResult["riskLevel"] {
+  if (ageDays !== null && ageDays < 90) return "high";
+  if (ageDays !== null && ageDays >= 365) return "low";
+  if (ageDays !== null && ageDays < 365) return !hasMxRecord && !hasDmarc ? "high" : "medium";
+  if (hasMxRecord && hasDmarc) return "low";
+  if (hasDnsResponse) return "medium";
+  return "unknown";
+}
+
 export async function checkDomainLive(domain: string): Promise<DomainCheckResult> {
   const [rdap, mxDns, dmarcDns] = await Promise.all([
     fetchRdap(domain),
@@ -139,16 +158,7 @@ export async function checkDomainLive(domain: string): Promise<DomainCheckResult
   );
   const isNewlyRegistered = rdap.ageDays !== null && rdap.ageDays < 90;
 
-  let riskLevel: DomainCheckResult["riskLevel"] = "unknown";
-  if (isNewlyRegistered || (mxDns && !hasMxRecord && dmarcDns && !hasDmarc)) {
-    riskLevel = "high";
-  } else if ((rdap.ageDays !== null && rdap.ageDays < 365) || (dmarcDns && !hasDmarc) || (mxDns && !hasMxRecord)) {
-    riskLevel = "medium";
-  } else if (rdap.ageDays !== null && rdap.ageDays >= 365 && hasMxRecord && hasDmarc) {
-    riskLevel = "low";
-  } else if (hasMxRecord && hasDmarc) {
-    riskLevel = "low";
-  }
+  const riskLevel = classifyDomainRisk(rdap.ageDays, hasMxRecord, hasDmarc, Boolean(mxDns || dmarcDns));
 
   return {
     domain,

@@ -132,7 +132,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       {/* PINNED PATH */}
       <div className="path-pin">
       <section id="path" className="path-scene relative h-screen overflow-hidden bg-[#0d0b0a] text-[#f4ede2] grain">
-        <img src="/ridges-path.jpg" alt="Winding path across mountain ridges representing the six stages from job search to signed offer" className="path-bg absolute inset-0 h-full w-full object-cover" />
+        <img src="/ridges-path.webp" srcSet="/ridges-path-768.webp 768w, /ridges-path.webp 1280w" sizes="100vw" loading="lazy" decoding="async" width={1280} height={720} alt="Winding path across mountain ridges representing the six stages from job search to signed offer" className="path-bg absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b0a]/95 via-[#0d0b0a]/80 to-[#0d0b0a]/55" />
         <div className="relative z-10 mx-auto flex h-full max-w-6xl items-center px-5 sm:px-10">
           <div className="grid w-full gap-8 md:grid-cols-[1fr_1.2fr]">

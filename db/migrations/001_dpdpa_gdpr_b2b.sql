@@ -55,7 +55,8 @@ CREATE INDEX IF NOT EXISTS idx_talent_pool_skills ON talent_pool_public USING GI
 -- 4. Append-only, tamper-evident DPDPA/GDPR Consent Ledger (HMAC-SHA256 signed per row)
 CREATE TABLE IF NOT EXISTS consent_ledger (
   id BIGSERIAL PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  user_id_hash TEXT NOT NULL,             -- salted SHA-256 of user_id so append-only audit trail survives account deletion
   consent_type TEXT NOT NULL CHECK (consent_type IN ('age_18_plus', 'privacy_notice', 'job_alerts', 'b2b_talent_pool', 'analytics')),
   granted BOOLEAN NOT NULL,
   policy_version TEXT NOT NULL,

@@ -19,7 +19,7 @@ export function isPrivateIp(ip: string): boolean {
     const s = ip.toLowerCase();
     const m = s.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/); if (m) return isPrivateIp(m[1]);
     const mh = s.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/); if (mh) { const a = parseInt(mh[1], 16), b = parseInt(mh[2], 16); return isPrivateIp([a >> 8, a & 255, b >> 8, b & 255].join(".")); }
-    return s === "::" || s === "::1" || /^(fc|fd)/.test(s) || /^fe[89ab]/.test(s) || /^ff/.test(s) || /^2001:db8/.test(s) || /^64:ff9b:/.test(s) || /^100::/.test(s);
+    return s === "::" || s === "::1" || /^(fc|fd)/.test(s) || /^fe[89ab]/.test(s) || /^ff/.test(s) || /^2001:db8/.test(s) || /^64:ff9b:/.test(s) || /^100::/.test(s) || /^2002:/.test(s);
   }
   const [a, b, c] = ip.split(".").map(Number);
   return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224;

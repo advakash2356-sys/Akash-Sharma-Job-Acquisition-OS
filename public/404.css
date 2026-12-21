@@ -1,0 +1,39 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #0d0b0a;
+  color: #f4ede2;
+  font: 16px/1.5 system-ui, -apple-system, sans-serif;
+  text-align: center;
+  padding: 24px;
+}
+h1 {
+  font: 400 64px/1 Georgia, serif;
+  margin: 0.2em 0;
+}
+p {
+  color: rgba(244, 237, 226, 0.78);
+}
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin-top: 24px;
+  background: #ff6a2b;
+  color: #1a0c05;
+  padding: 12px 24px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.back-btn:hover {
+  background: #ff7e47;
+}
+.credit {
+  font-size: 12px;
+  margin-top: 40px;
+}

@@ -63,3 +63,51 @@ export function applySecurityFloor<T>(
     downgradeBlocked,
   };
 }
+
+const CONFUSABLE_MAP: Record<string, string> = {
+  // Cyrillic lowercase & uppercase look-alikes
+  "\u0430": "a", "\u0410": "A", // а А
+  "\u0435": "e", "\u0415": "E", // е Е
+  "\u043E": "o", "\u041E": "O", // о О
+  "\u0440": "p", "\u0420": "P", // р Р
+  "\u0441": "c", "\u0421": "C", // с С
+  "\u0443": "y", "\u0423": "Y", // у У
+  "\u0445": "x", "\u0425": "X", // х Х
+  "\u0456": "i", "\u0406": "I", // і І
+  "\u0458": "j", "\u0408": "J", // ј Ј
+  "\u0455": "s", "\u0405": "S", // ѕ Ѕ
+  "\u043A": "k", "\u041A": "K", // к К
+  "\u043C": "m", "\u041C": "M", // м М
+  "\u043D": "h", "\u041D": "H", // н Н
+  "\u0442": "t", "\u0422": "T", // т Т
+  "\u0432": "b", "\u0412": "B", // в В
+  "\u0433": "r",                 // г
+  "\u0501": "d", "\u051B": "q", "\u051D": "w", // ԁ ԛ ԝ
+  // Greek lowercase & uppercase look-alikes
+  "\u03B1": "a", "\u0391": "A", // α Α
+  "\u03B5": "e", "\u0395": "E", // ε Ε
+  "\u03BF": "o", "\u039F": "O", // ο Ο
+  "\u03C1": "p", "\u03A1": "P", // ρ Ρ
+  "\u03B9": "i", "\u0399": "I", // ι Ι
+  "\u03BA": "k", "\u039A": "K", // κ Κ
+  "\u03C4": "t", "\u03A4": "T", // τ Τ
+  "\u03C7": "x", "\u03A7": "X", // χ Χ
+  "\u03C5": "u", "\u03BD": "v", // υ ν
+  "\u0392": "B", "\u0397": "H", "\u039C": "M", "\u039D": "N", "\u03A5": "Y", "\u0396": "Z",
+};
+
+const CONFUSABLE_RE = new RegExp("[" + Object.keys(CONFUSABLE_MAP).join("") + "]", "g");
+const ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]/g;
+
+/**
+ * Normalizes Unicode NFKC, strips zero-width evasion characters, and folds Cyrillic/Greek
+ * homoglyphs to ASCII Latin so obfuscated scam/offer phrases (e.g. Cyrillic "sесuritу dероsit")
+ * cannot bypass deterministic Red verdict rules.
+ */
+export function normalizeConfusables(input: string): string {
+  if (!input) return "";
+  return input
+    .normalize("NFKC")
+    .replace(ZERO_WIDTH_RE, "")
+    .replace(CONFUSABLE_RE, (ch) => CONFUSABLE_MAP[ch] ?? ch);
+}

@@ -55,9 +55,9 @@ export default function Employers() {
   return (
     <>
       <PageHeader
-        eyebrow="For Hiring Teams · Direct-Hire Talent Pool"
+        eyebrow="For Hiring Teams · Early-Access Founding Pilot Waitlist"
         title="Skip 1,000 Easy Apply bots — reach verified, opted-in candidates"
-        subtitle="Job Acquisition OS helps job seekers filter out fake HR scams and prepare honest, tailored applications. Employers can request double-opt-in introductions to candidates who explicitly choose to join our talent pool."
+        subtitle="Direct-hire talent pool is opening in Phase 2 — join the Founding Pilot waitlist now; candidate profiles are not yet browsable. When Phase 2 launches, hiring teams will be able to request double-opt-in introductions only to candidates who explicitly opt in."
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
@@ -69,7 +69,7 @@ export default function Employers() {
         <Card className="grid gap-2">
           <Lock className="text-primary" size={20} />
           <h2 className="text-lg font-medium">Zero Raw PII Exposure</h2>
-          <p className="text-sm text-muted-foreground">Hiring teams browse pseudonymized role, skill, city, and notice-period attributes first. Contact details are shared only after the candidate accepts your intro request.</p>
+          <p className="text-sm text-muted-foreground">Planned for Phase 2 (not live yet): hiring teams will review pseudonymized role, skill, city, and notice-period attributes first. Contact details will be shared only after a candidate explicitly accepts your intro request.</p>
         </Card>
         <Card className="grid gap-2">
           <Users className="text-primary" size={20} />
@@ -81,7 +81,7 @@ export default function Employers() {
       <Card className="mb-6" data-testid="employer-inquiry-card">
         <div className="mb-4 flex items-center gap-2">
           <Building2 size={20} className="text-primary" />
-          <h2 className="text-xl font-medium">Request Verified Hiring Access</h2>
+          <h2 className="text-xl font-medium">Join the Founding Pilot Waitlist</h2>
         </div>
         <form onSubmit={submit} className="grid gap-4" aria-label="Employer inquiry form">
           <div className="grid gap-4 sm:grid-cols-2">

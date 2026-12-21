@@ -1,5 +1,6 @@
 import { APP_BASE_URL } from '../config/app';
 import { reEscape } from './reEscape';
+import { normalizeConfusables } from './verdictGuard';
 /** Scam Shield: browser-only warning-sign checks on a recruiter message. Rules only, no AI, nothing sent anywhere.
  *  Built by Akash Sync Agent. Free-mail list: subset of Kikobeats/free-email-domains (MIT). */
 import { FREE_MAIL } from './freeMailDomains';
@@ -96,7 +97,7 @@ const secretAsk = (t: string) => {
 
 
 export function scanMessage(input: ScamInput): ScamResult {
-  const t = `${input.message || ''}`.replace(/\s+/g, ' ');
+  const t = normalizeConfusables(`${input.message || ''}`).replace(/\s+/g, ' ');
   const signs: Sign[] = [];
   const amt = findAmount(t), fee = feeAsk(t), pay = m(PAYCHAN, t);
   if (fee && (amt || pay)) signs.push({ level: 'red', title: 'Asks you to pay', detail: 'Real employers and job sites do not charge candidates for interviews, registration, training or documents.', match: [fee, amt].filter(Boolean).join(' · ') });
