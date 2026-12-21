@@ -3,6 +3,7 @@ import { CalendarPlus, KanbanSquare } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select } from '../components/ui';
 import ReplyRate from '../components/ReplyRate';
 import { useApp } from '../lib/state';
+import { GOODWILL_COPY } from '../config/app';
 import { JOB_STATUSES, type Job, type JobStatus } from '../types';
 import { downloadIcs, dueState, setStage, stageCounts } from '../lib/tracker';
 
@@ -21,6 +22,7 @@ export default function Tracker() {
       <div data-testid="tracker-counts" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         {JOB_STATUSES.map((s) => <Card key={s} className="p-3"><div className="text-xs text-muted-foreground">{s}</div><div className="text-2xl font-semibold">{c[s] || 0}</div></Card>)}
       </div>
+      {(c['Accepted'] || 0) > 0 && <Card className="mb-4 border-primary/40 bg-accent/30 text-sm" data-testid="offer-accepted-goodwill"><b>Congratulations on your accepted offer!</b> {GOODWILL_COPY}</Card>}
       {due.length > 0 && (
         <Card data-testid="tracker-due" className="mb-5"><h2 className="mb-2 text-xl font-medium">Reminders</h2>
           <ul className="grid gap-1 text-sm">{due.map((j) => <li key={j.id} className="flex flex-wrap items-center gap-2"><Badge tone={dueState(j) === 'overdue' ? 'gold' : 'primary'}>{DUE[dueState(j)!]}</Badge> {j.nextAction!.text} · <button className="underline cursor-pointer" onClick={() => go('job', j.id)}>{j.title} at {j.company}</button> · {j.nextAction!.due}</li>)}</ul>

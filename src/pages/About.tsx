@@ -1,5 +1,6 @@
 import { Card, PageHeader } from '../components/ui';
 import { COPYRIGHT, CREDIT, REPO } from '../lib/brand';
+import { GOODWILL_COPY } from '../config/app';
 
 export default function About() {
   return (
@@ -7,7 +8,7 @@ export default function About() {
       <PageHeader eyebrow="Credits" title="About Job Acquisition OS" subtitle={`${CREDIT}. A free job search workspace; your resume and jobs are saved in your browser.`} />
       <div className="grid gap-5">
         <Card><h2 className="mb-2 text-xl font-medium">Who made it</h2>
-          <p className="text-sm">Job Acquisition OS is designed and built by <b>Akash Sync Agent</b> (Adv. Akash Sharma). {COPYRIGHT}.</p></Card>
+          <p className="text-sm">Job Acquisition OS is designed and built by <b>Akash Sync Agent</b>. {COPYRIGHT}.</p><p className="mt-2 text-sm text-muted-foreground">{GOODWILL_COPY}</p></Card>
         <Card><h2 className="mb-2 text-xl font-medium">Licence, in plain words</h2>
           <p className="text-sm">The source code is open under the MIT licence (<a className="underline text-primary" href={`https://github.com/${REPO}`} target="_blank" rel="noreferrer">GitHub</a>). MIT lets anyone use, copy, change and even sell the code, as long as they keep the copyright and licence notice. It does not give anyone the right to use the name "Akash Sync Agent", the Job Acquisition OS branding (design concept "Momentum") or the logo: those are not licensed for reuse.</p></Card>
         <Card><h2 className="mb-2 text-xl font-medium">Built with</h2>

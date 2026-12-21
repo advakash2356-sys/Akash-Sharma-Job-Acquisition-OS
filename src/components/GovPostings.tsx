@@ -11,6 +11,7 @@ import { ageOn, matchResume, resumeFacts } from '../lib/gov/resumeMatch';
 import { readOfferFile } from '../lib/docText';
 import { PinnedPortals, UnverifiedList } from './GovPortals';
 import { deepNotice } from '../lib/gov/domain';
+import { cleanPostingTitleOrg, INDIAN_STATES_AND_UTS } from '../lib/gov/states';
 const isVerifiedNotice = (p: any) => p.official && p.linkKind !== 'site' && deepNotice(p.noticeUrl) && p.linkHealth === 'live';
 /** t345u: split age-capped cadre exams from all-age lateral / consultant / Young Professional roles. */
 export const govTrack = (p: { title: string; org: string; employmentType?: string }) => (p.employmentType && /contractual|deputation|fellowship/.test(p.employmentType)) || classify({ title: p.title, company: p.org, gov: true }) === 'gov-lateral' ? 'lateral' : 'cadre';
@@ -18,6 +19,20 @@ export const govTrack = (p: { title: string; org: string; employmentType?: strin
 /** Live government job POSTINGS (not just exams): last date, state, pay, vacancies, official notice. Akash Sync Agent. */
 export interface GovPosting { id: string; title: string; org: string; state: string; location: string; lastDate: string; startDate?: string; pay: string; vacancies: string; eligibility: string; noticeUrl: string; official: boolean; applyUrl?: string; postedAt: string; source: string; lesserKnown: boolean; verifiedAt: string; level?: string; employmentType?: string; trust?: string; maxAge?: number; minAge?: number; eduTags?: string[] }
 interface Feed { postings: GovPosting[]; unverified?: GovPosting[]; checkedAt: string; warnings: string[]; sources: string[] }
+const GOV_CACHE_KEY = 'jaos_gov_feed_cache_v1';
+const OFFICIAL_PORTALS_FALLBACK = [
+  { name: 'Union Public Service Commission (UPSC)', desc: 'Civil Services, Combined Defence, Engineering & central recruitment notices', url: 'https://upsc.gov.in/' },
+  { name: 'Staff Selection Commission (SSC)', desc: 'CGL, CHSL, MTS, Selection Posts & central government vacancies', url: 'https://ssc.gov.in/' },
+  { name: 'National Career Service (NCS)', desc: 'Ministry of Labour & Employment national government job portal', url: 'https://www.ncs.gov.in/' },
+  { name: 'India.gov.in — Labour & Employment', desc: 'Official Government of India directory of central & state job portals', url: 'https://www.india.gov.in/topics/labour-employment' },
+];
+const loadCachedGovFeed = (): Feed | null => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GOV_CACHE_KEY) || 'null');
+    if (raw && Array.isArray(raw.postings) && raw.postings.length > 0) return raw;
+  } catch { /* ignore */ }
+  return null;
+};
 const daysLeft = (d: string) => Math.ceil((Date.parse(d) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5);
 const fmt = (d: string) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 
@@ -35,9 +50,48 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
   const applyMine = () => { const a = advFromProfile(profile, adv); const { state, ...rest } = a; setF({ ...f, state: state ?? f.state, adv: { ...adv, ...rest }, auto: true }); };
   // t385u: one-time details fill the search the first time they exist, so every later visit starts from the person's profile.
   useEffect(() => { if (!f.auto && profile && (profile.dob || profile.state)) applyMine(); }, [profile?.dob, profile?.state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const load = async () => { setBusy(true); setErr(''); try { const r = await fetch('/api/gov/postings', { cache: 'no-store' }); const j = await r.json(); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); setFeed(j); } catch (e: any) { setErr(`The official government portals and feeds are temporarily slow or under maintenance (${e.message}). Servers are busiest near closing hours (5 pm to midnight IST); try again in the morning. The eligibility checker below still works.`); } finally { setBusy(false); } };
+  const load = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/api/gov/postings', { cache: 'no-store' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      if (Array.isArray(j.postings) && j.postings.length > 0) {
+        setFeed(j);
+        try { localStorage.setItem(GOV_CACHE_KEY, JSON.stringify(j)); } catch { /* ignore */ }
+      } else {
+        const cached = loadCachedGovFeed();
+        if (cached) {
+          setFeed(cached);
+        } else {
+          setFeed({ postings: [], checkedAt: j.checkedAt || new Date().toISOString(), warnings: ['Live upstream feeds returned no active postings right now.'], sources: Array.isArray(j.sources) ? j.sources : [] });
+        }
+      }
+    } catch (e: any) {
+      const cached = loadCachedGovFeed();
+      if (cached) {
+        setFeed(cached);
+        setErr(`Live feed is temporarily slow (${e.message}). Showing your browser's previously synced real postings — verify closing dates on the official .gov.in notice.`);
+      } else {
+        setFeed(null);
+        setErr(`Live government feed is temporarily unavailable (${e.message}). Browse the official portals below or retry.`);
+      }
+    } finally { setBusy(false); }
+  };
   useEffect(() => { load(); }, []);
-  const states = useMemo(() => [...new Set((feed?.postings || []).map((p) => p.state).filter(Boolean))].sort(), [feed]);
+  const stateCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of feed?.postings || []) {
+      const s = (p.state || '').trim();
+      if (s) counts.set(s, (counts.get(s) || 0) + 1);
+    }
+    return counts;
+  }, [feed]);
+  const states = useMemo(() => {
+    const all = new Set<string>(INDIAN_STATES_AND_UTS);
+    for (const s of stateCounts.keys()) all.add(s);
+    return [...all].sort((a, b) => a.localeCompare(b));
+  }, [stateCounts]);
   const [track, setTrack] = useState<'all' | 'cadre' | 'lateral'>('all');
   const res = govResults(feed?.postings || [], f, profile, keywords); const hidden = res.hidden;
   const eff = profile ? { ...profile, cat: adv.cat || profile.cat } : null;
@@ -49,7 +103,7 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
     <Card className="mb-5 grid min-w-0 gap-3" data-testid="gov-postings">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-medium">Live government job postings</h2>
         <div className="flex gap-2"><Button variant="outline" onClick={load} disabled={busy} data-testid="gov-postings-refresh"><RefreshCw size={15} /> {busy ? 'Checking…' : 'Refresh'}</Button>{list.length > 0 && <Button variant="outline" onClick={csv}>Download CSV</Button>}</div></div>
-      <p className="text-sm text-muted-foreground">Open vacancies with a last date that has not passed, read from public notice feeds on our server (your browser only talks to this site). <b>Always verify on the official notice before applying. Not legal advice.</b> Lesser-known = PSUs, courts, research labs, institutes, regulators and similar roles people often miss.</p>
+      <p className="text-sm text-muted-foreground" data-testid="gov-swr-notice">Aggregated from public feeds — always verify final eligibility and closing dates on the official <code>.gov.in</code> notice. {feed?.checkedAt && <span className="ml-1 font-medium text-foreground" data-testid="gov-last-synced">Last synced: {new Date(feed.checkedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} IST</span>}</p>
       <div className="grid gap-2 rounded-lg border border-primary/40 bg-accent/40 p-3 text-sm" data-testid="gov-resume-banner">
         <label className="flex min-h-11 items-center gap-2 font-medium"><input type="checkbox" checked={rm.on} onChange={(e) => setRm({ ...rm, on: e.target.checked })} data-testid="gov-resume-toggle" /> Match against my resume</label>
         {rSaved ? <p className="text-muted-foreground" data-testid="gov-resume-source">Using your saved resume (My resume, this browser only){facts.degrees.length ? <>: <b>{facts.degrees.join(', ')}</b> → {facts.cadres.slice(0, 5).join(', ')}</> : ''}{facts.years != null ? ` · ${facts.years} yrs experience` : ''}.</p>
@@ -71,7 +125,7 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
         <p className="mt-1 text-xs text-muted-foreground">Akash Sync Agent</p></div>
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="min-w-0 sm:col-span-2"><Label htmlFor="gpq">Search title, organisation or place</Label><Input id="gpq" value={f.q} placeholder="e.g. clerk, court, engineer, Kerala" onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
-        <div className="min-w-0"><Label htmlFor="gps">State</Label><Select id="gps" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">All states</option>{homeState && !states.includes(homeState) && <option value={homeState}>{homeState}</option>}{states.map((s) => <option key={s}>{s}</option>)}</Select></div>
+        <div className="min-w-0"><Label htmlFor="gps">State</Label><Select id="gps" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">All states</option>{states.map((s) => { const c = stateCounts.get(s) || 0; return <option key={s} value={s}>{s} ({c})</option>; })}</Select></div>
         <div className="flex flex-col justify-end gap-1 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.lesser} onChange={(e) => setF({ ...f, lesser: e.target.checked })} data-testid="gp-lesser" /> Lesser-known only</label>
           <label className="flex items-center gap-2"><input type="checkbox" data-testid="gp-official" checked={f.official} onChange={(e) => setF({ ...f, official: e.target.checked })} /> Official link only</label>
@@ -110,11 +164,36 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
       {err && <p className="text-sm text-danger" role="alert">{err}</p>}
       <PinnedPortals />
       {feed && <p className="text-xs text-muted-foreground" data-testid="gov-postings-meta">{list.length} of {feed.postings.length} open postings · checked {new Date(feed.checkedAt).toLocaleString('en-IN')} · sources: {feed.sources.join('; ')}{feed.warnings.length ? ` · some sources unavailable: ${feed.warnings.join('; ')}` : ''}</p>}
+      {err && (
+        <div role="alert" data-testid="gov-feed-error" className="rounded-lg border border-border bg-muted/50 p-4 text-sm">
+          <p className="font-medium text-foreground">{err}</p>
+          {!feed && (
+            <div className="mt-3 grid gap-2" data-testid="gov-portals-fallback">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Official Government Portals (check live notices directly)</p>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {OFFICIAL_PORTALS_FALLBACK.map((portal) => (
+                  <li key={portal.url} className="rounded-lg border border-border bg-card-solid p-3">
+                    <a className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline" href={portal.url} target="_blank" rel="noopener noreferrer">
+                      {portal.name} <ExternalLink size={14} />
+                    </a>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{portal.desc}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2">
+                <Button variant="outline" onClick={load} disabled={busy} data-testid="gov-retry-live">
+                  <RefreshCw size={15} /> {busy ? 'Retrying…' : 'Retry live feed'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {!feed && !err && <div className="h-40 animate-pulse rounded-lg bg-muted" aria-label="Loading postings" />}
       <ul className="grid gap-3">{list.slice(0, 120).map((p) => { const left = daysLeft(p.lastDate); return (
         <li key={p.id} className="min-w-0 rounded-lg border border-border p-3 [overflow-wrap:anywhere]" data-testid="gov-posting">
-          <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><div className="font-medium">{p.title}</div><div className="text-sm text-muted-foreground">{p.org}{p.location ? ` · ${p.location}` : ''}</div></div>
-            <div className="flex flex-wrap gap-1">{p.lesserKnown && <Badge tone="primary">Lesser-known</Badge>}{p.level && <Badge tone="muted">{p.level}</Badge>}{p.employmentType && p.employmentType !== 'permanent' && <Badge tone="gold">{p.employmentType}</Badge>}<Badge tone={left <= 3 ? 'danger' : 'muted'}>{left <= 0 ? 'Closes today' : `${left} day${left === 1 ? '' : 's'} left`}</Badge></div></div>
+          <div className="flex flex-wrap items-start justify-between gap-2">{(() => { const clean = cleanPostingTitleOrg(p.title, p.org); return <div className="min-w-0"><div className="font-medium">{clean.title}</div>{(clean.org || p.location) && <div className="text-sm text-muted-foreground">{clean.org}{clean.org && p.location ? ' · ' : ''}{p.location || ''}</div>}</div>; })()}
+            <div className="flex flex-wrap gap-1"><Badge tone={p.official ? 'primary' : 'gold'}>{p.official ? 'Official .gov.in / .nic.in' : 'Aggregator link'}</Badge>{p.lesserKnown && <Badge tone="primary">Lesser-known</Badge>}{p.level && <Badge tone="muted">{p.level}</Badge>}{p.employmentType && p.employmentType !== 'permanent' && <Badge tone="gold">{p.employmentType}</Badge>}<Badge tone={left <= 3 ? 'danger' : 'muted'}>{left <= 0 ? 'Closes today' : `${left} day${left === 1 ? '' : 's'} left`}</Badge></div></div>
           {useRm && (() => { const m = matchResume(p, facts); return <p className={`mt-1 text-sm ${m.eligible ? 'text-primary' : 'text-muted-foreground'}`} data-testid="gp-resume-why">{m.why}</p>; })()}
           {(() => { const o = profileOverlap(p, keywords); return o.hits.length ? <p className="mt-1 text-xs text-muted-foreground" data-testid="gp-match">Matches your profile: {o.hits.join(', ')}</p> : null; })()}
           {(() => { const e = matchLabel(p, eff); return <p className="mt-2 text-sm" data-testid="gp-elig"><Badge tone={e.label === 'strong' ? 'primary' : e.label === 'eligible' ? 'gold' : 'muted'}>{LABEL_TEXT[e.label]}</Badge> <span className="text-xs text-muted-foreground">{e.why.join(' ')}</span></p>; })()}

@@ -1,6 +1,6 @@
 import { ApiError } from "./handlers.js";
 import { communityConfigured } from "./community.js";
-import { verifyGoogleIdToken } from "./googleAuth.js";
+import { verifyBearerGoogleToken } from "./requireUser.js";
 import { computeMetrics } from "./adminMetrics.js";
 
 // Admin dashboard API. Every call re-verifies a fresh Google ID token and compares the verified email with ADMIN_EMAIL.
@@ -14,7 +14,7 @@ const NOT_FOUND = () => new ApiError(404, "Not found", "NOT_FOUND");
 async function requireAdmin(auth: unknown) {
   const m = /^Bearer (.+)$/.exec(String(auth || ""));
   if (!m) throw NOT_FOUND();
-  let p; try { p = await verifyGoogleIdToken(m[1]); } catch { throw NOT_FOUND(); }
+  let p; try { p = await verifyBearerGoogleToken(m[1]); } catch { throw NOT_FOUND(); }
   if (!isAdminEmail(p.email)) throw NOT_FOUND();
   return p;
 }

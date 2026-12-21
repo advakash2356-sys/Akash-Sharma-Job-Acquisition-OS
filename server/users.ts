@@ -1,6 +1,6 @@
 import { ApiError } from "./handlers.js";
 import { communityConfigured } from "./community.js";
-import { verifyGoogleIdToken } from "./googleAuth.js";
+import { verifyGoogleAccessToken, verifyGoogleIdToken } from "./googleAuth.js";
 
 // Sign-in log: after the Google ID token is verified, one row per person goes to the "Users" tab of Akash's private Sheet
 // (through the same Apps Script web app as feedback). Never blocks sign-in: if the Sheet is not connected, sign-in still works.
@@ -18,7 +18,7 @@ async function sheet(payload: object): Promise<boolean> {
 }
 
 export async function signIn(b: any, ua: string) {
-  const p = await verifyGoogleIdToken(b?.credential);
+  const p = b?.accessToken ? await verifyGoogleAccessToken(b.accessToken) : await verifyGoogleIdToken(b?.credential);
   if (b?.consent !== true) throw new ApiError(400, "Please tick the consent box first.", "NO_CONSENT");
   const deviceId = DEVICE.test(str(b?.deviceId, 64)) ? str(b.deviceId, 64) : "";
   const mobile = str(b?.mobile, 20);

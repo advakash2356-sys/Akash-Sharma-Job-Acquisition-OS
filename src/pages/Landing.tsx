@@ -1,10 +1,11 @@
 import EarlyAccessNote from '../components/EarlyAccessNote';
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, FileText, Gauge, Lock, Mail, Route, ScanSearch, Sun, Moon, TrendingUp, Download } from 'lucide-react';
+import { ArrowUpRight, FileSearch, FileText, Gauge, Landmark, Lock, Mail, Route, ScanSearch, ShieldAlert, Sun, Moon, TrendingUp, Download } from 'lucide-react';
 
 import { COPYRIGHT, CREDIT, PROOF, SITE_URL } from '../lib/brand';
+import { GOODWILL_COPY } from '../config/app';
 import { track } from '../lib/analytics';
-
+import { startLandingMotion } from '../lib/landingMotion';
 
 /** Share link for a friend: native share sheet where available, otherwise copy. ?ref=share lets the owner see shares in referrers. */
 function ShareButton({ className }: { className: string }) {
@@ -12,7 +13,7 @@ function ShareButton({ className }: { className: string }) {
   const url = `${SITE_URL}/?ref=share`;
   const share = async () => {
     track('share');
-    const data = { title: 'Job Acquisition OS: a free job search workspace', text: 'Free job search workspace (early access): real postings, tailored resumes; your resume and API key stay in your browser.', url };
+    const data = { title: 'Job Acquisition OS — 100% Free for Job Seekers', text: 'Audit sketchy offer letters & service bonds, verify suspicious HR messages, find direct-company roles, and tailor your resume free.', url };
     try { if (navigator.share) { await navigator.share(data); return; } } catch { return; }
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { prompt('Copy this link', url); }
   };
@@ -21,17 +22,21 @@ function ShareButton({ className }: { className: string }) {
 
 const STEPS = [
   ['01', 'Bring your resume', 'Upload a PDF, DOCX or TXT, or fill a short Hindi/English form if you have none. Saved in your browser.'],
-  ['02', 'Find real jobs', 'Real postings from FreeHire, Himalayas and Remote OK with the original link, filtered by where you can work, plus government notices with an official link and a future last date. Verify before you apply.'],
+  ['02', 'Find real jobs', 'Real postings from direct ATS feeds and public boards with the original link, filtered by where you can work, plus government notices with an official link and a future last date. Verify before you apply.'],
   ['03', 'Score the role', 'A fit score with strengths, gaps and missing keywords (AI with your free Gemini key, otherwise a labelled keyword match).'],
   ['04', 'Tailor and reach out', 'Resume, cover letter and outreach drafts from your resume only, with a fact check. You read and send them yourself.'],
   ['05', 'Face the screen', 'A simulated recruiter read, prep for each round (recruiter, hiring manager, technical, final, salary) and a mock interview with feedback.'],
   ['06', 'Land the offer', 'Track each stage to the offer, with next actions, reminders for your calendar, pay you log on each job, and your weekly pace.'],
 ];
 
-import { startLandingMotion } from '../lib/landingMotion';
+const INSTANT_TOOLS = [
+  { href: '/scam-shield', label: 'Check a Scam HR Message', sub: 'Verify UPI fees, look-alike HR emails & WhatsApp traps — zero login', icon: ShieldAlert, testid: 'strip-scam-shield' },
+  { href: '/offer-shield', label: 'Audit an Offer Letter & Bond', sub: 'Flag service bonds, clawbacks & estimate real monthly in-hand pay', icon: FileSearch, testid: 'strip-offer-shield' },
+  { href: '/gov-jobs', label: 'Browse Live Gov Jobs', sub: 'All 36 Indian States & UTs, official notice badges & eligibility match', icon: Landmark, testid: 'strip-gov-jobs' },
+];
+
 export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; toggleTheme: () => void; enter: () => void }) {
-  // The hero video (1.4 MB) only loads on wide screens with motion allowed; phones get the light poster image.
-  const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)").matches);
+  const [wide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px) and (prefers-reduced-motion: no-preference)').matches);
   const root = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => { track('landing_view'); }, []);
@@ -40,7 +45,6 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const onScroll = () => setScrolled(window.scrollY > 40);
     window.addEventListener('scroll', onScroll, { passive: true });
-    // Animations (own motion code + Lenis) start after first paint; visitors who ask for reduced motion get the static page.
     if (reduce || !root.current) return () => window.removeEventListener('scroll', onScroll);
     let stop = () => {}; let dead = false;
     const ric: (cb: () => void) => number = (window as any).requestIdleCallback ? (cb) => (window as any).requestIdleCallback(cb, { timeout: 1200 }) : (cb) => window.setTimeout(cb, 200);
@@ -50,16 +54,17 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
 
   const nav = (
     <header className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
-      <nav className={`glass flex w-full max-w-2xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(0,0,0,0.5)]' : ''}`} aria-label="Primary">
+      <nav className={`glass flex w-full max-w-3xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(0,0,0,0.5)]' : ''}`} aria-label="Primary">
         <span className="display text-xl">Job Acquisition OS</span>
-        <div className="hidden items-center gap-6 text-sm sm:flex">
+        <div className="hidden items-center gap-5 text-sm sm:flex">
           <a href="#path" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">The path</a>
           <a href="#tools" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">Toolkit</a>
           <a href="#private" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">Privacy</a>
+          <a href="/employers" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">For Employers</a>
         </div>
         <div className="flex items-center gap-1">
           <button onClick={toggleTheme} aria-label="Toggle theme" className="grid h-11 w-11 place-items-center rounded-full hover:bg-muted cursor-pointer">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
-          <button onClick={enter} className="min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Start your path</button>
+          <button onClick={enter} className="min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Open workspace</button>
         </div>
       </nav>
     </header>
@@ -70,34 +75,55 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       {nav}
 
       {/* HERO */}
-      <section className="hero relative h-[100svh] min-h-[640px] overflow-hidden bg-[#0d0b0a] text-[#f4ede2] grain">
+      <section className="hero relative min-h-[92svh] overflow-hidden bg-[#0d0b0a] text-[#f4ede2] grain">
         <div className="hero-media absolute inset-0 will-change-transform">
           <img src="/hero-poster.webp" srcSet="/hero-poster-768.webp 768w, /hero-poster.webp 1280w" sizes="100vw" fetchPriority="high" decoding="async" width={1280} height={720} alt="Silhouette of a job seeker walking toward a sunrise over dark hills" className="absolute inset-0 h-full w-full object-cover" />
           {wide && <video className="absolute inset-0 hidden h-full w-full object-cover motion-safe:block" src="/hero-loop.mp4" poster="/hero-poster.webp" autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />}
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/80 to-[#0d0b0a]/65" />
-        <div className="hero-copy relative z-30 flex h-full flex-col justify-end px-5 pb-14 pt-[88px] sm:px-10 sm:pb-20">
-          <p className="hero-fade label mb-5 text-[#ffb089]">Job Acquisition OS · free, by Akash Sync Agent</p>
-          <h1 className="display max-w-[16ch] text-[clamp(2.75rem,min(11.5vw,9svh),11rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.6)] leading-[0.9]">
-            <span className="block overflow-hidden"><span className="hero-line block">Your next</span></span>
-            <span className="block overflow-hidden"><span className="hero-line block italic text-[#ffb089]">offer</span></span>
-            <span className="block overflow-hidden"><span className="hero-line block">starts here.</span></span>
+        <div className="hero-copy relative z-30 flex min-h-[92svh] flex-col justify-end px-5 pb-14 pt-[110px] sm:px-10 sm:pb-16">
+          <p className="hero-fade label mb-4 text-[#ffb089]" data-testid="hero-eyebrow">100% FREE FOR JOB SEEKERS · PRIVACY-FIRST</p>
+          <h1 className="display max-w-[18ch] text-[clamp(2.5rem,min(8.5vw,7.5svh),7rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.6)] leading-[0.95]">
+            <span className="block overflow-hidden"><span className="hero-line block">No Bots. No Scams.</span></span>
+            <span className="block overflow-hidden"><span className="hero-line block italic text-[#ffb089]">Just Direct Hires.</span></span>
           </h1>
-          <div className="hero-fade mt-8 flex flex-wrap items-center gap-3">
-            <button onClick={enter} className="inline-flex items-center gap-2 rounded-full bg-[#ff6a2b] px-6 py-3 font-medium text-[#1a0c05] hover:opacity-90 cursor-pointer">Start your path <ArrowUpRight size={18} /></button>
-            <span data-testid="early-access-badge" className="rounded-full border border-[#ff6a2b]/60 bg-[#ff6a2b]/10 px-3 py-1 text-xs font-medium text-[#ffb08a]">Free during early access (limited time)</span>
-            <a href="#path" className="px-3 py-3 text-white/80 underline-offset-4 hover:underline">See how it works</a>
-            <span className="label ml-2 hidden text-white/60 sm:block">Free during early access · your resume & API key stay in your browser · sign in with Google</span>
+          <p className="hero-fade mt-5 max-w-2xl text-base text-white/85 sm:text-lg" data-testid="hero-subheadline">Audit sketchy offer letters &amp; service bonds, verify suspicious HR domains live, bypass Easy Apply black holes, and tailor your resume in 2 minutes.</p>
+          <div className="hero-fade mt-7 flex flex-wrap items-center gap-3">
+            <button onClick={enter} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff6a2b] px-6 py-3 font-medium text-[#1a0c05] hover:opacity-90 cursor-pointer">Start Free <ArrowUpRight size={18} /></button>
+            <a href="/scam-shield" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-3 text-sm font-medium text-white hover:bg-white/15">Try Scam Shield (No Login)</a>
+            <a href="#path" className="px-3 py-3 text-sm text-white/85 underline-offset-4 hover:underline">See how it works</a>
           </div>
-          <p className="hero-fade mt-4 max-w-2xl text-sm text-white/75" data-testid="early-access-hero">Free during early access. Paid plans may be introduced later; we'll give advance notice and no one is charged without opting in.</p>
-          {PROOF && <p className="hero-fade label mt-4 text-white/70" data-testid="social-proof">{PROOF.users.toLocaleString()} job seekers have started a search (as of {PROOF.asOf})</p>}
+          {PROOF && <p className="hero-fade label mt-4 text-white/75" data-testid="social-proof">{PROOF.users.toLocaleString()} job seekers have started a search (as of {PROOF.asOf})</p>}
+        </div>
+      </section>
+
+      {/* INSTANT TOOL-FIRST STRIP (ZERO LOGIN) */}
+      <section aria-label="Instant free tools" className="border-b border-border bg-card-solid/70 px-5 py-6 sm:px-10" data-testid="tool-first-strip">
+        <div className="mx-auto max-w-6xl">
+          <p className="label mb-3 text-primary">Start instantly · Zero login · Runs in your browser</p>
+          <div className="grid gap-3 md:grid-cols-3">
+            {INSTANT_TOOLS.map((t) => (
+              <a
+                key={t.href}
+                href={t.href}
+                data-testid={t.testid}
+                className="group flex items-start gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/60 hover:bg-accent/30"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-primary"><t.icon size={20} /></span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 font-medium text-foreground group-hover:text-primary">{t.label} <ArrowUpRight size={15} /></span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{t.sub}</span>
+                </span>
+              </a>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* MARQUEE */}
-      <section aria-hidden="true" className="overflow-hidden border-y border-border py-5">
+      <section aria-hidden="true" className="overflow-hidden border-b border-border py-5">
         <div className="marquee-track flex w-max gap-10 whitespace-nowrap">
-          {Array.from({ length: 2 }).flatMap((_, k) => ['Find', 'Score', 'Tailor', 'Follow up', 'Interview', 'Prepare', 'Offer'].map((w) => (
+          {Array.from({ length: 2 }).flatMap((_, k) => ['Verify', 'Audit', 'Find', 'Score', 'Tailor', 'Interview', 'Offer'].map((w) => (
             <span key={w + k} className="display flex items-center gap-10 text-5xl sm:text-7xl">{w}<span className="text-primary">✦</span></span>
           )))}
         </div>
@@ -106,8 +132,8 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       {/* PINNED PATH */}
       <div className="path-pin">
       <section id="path" className="path-scene relative h-screen overflow-hidden bg-[#0d0b0a] text-[#f4ede2] grain">
-        <img src="/ridges-path.jpg" alt="A winding path across mountain ridges, showing the steps from search to offer" className="path-bg absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b0a]/95 via-[#0d0b0a]/70 to-[#0d0b0a]/45" />
+        <img src="/ridges-path.webp" srcSet="/ridges-path-768.webp 768w, /ridges-path.webp 1280w" sizes="100vw" loading="lazy" decoding="async" width={1280} height={720} alt="Winding path across mountain ridges representing the six stages from job search to signed offer" className="path-bg absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b0a]/95 via-[#0d0b0a]/80 to-[#0d0b0a]/55" />
         <div className="relative z-10 mx-auto flex h-full max-w-6xl items-center px-5 sm:px-10">
           <div className="grid w-full gap-8 md:grid-cols-[1fr_1.2fr]">
             <div className="self-center">
@@ -115,15 +141,15 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
               <h2 className="display text-[clamp(2.6rem,6vw,5.5rem)] leading-[0.95]">Every step,<br />one horizon.</h2>
             </div>
             <div className="relative">
-              <span aria-hidden className="absolute bottom-2 left-[7px] top-2 w-px bg-white/15" />
+              <span aria-hidden className="absolute bottom-2 left-[7px] top-2 w-px bg-white/25" />
               <span aria-hidden className="path-line absolute bottom-2 left-[7px] top-2 w-px origin-top bg-[#ff6a2b]" />
             <ol className="relative grid gap-5 pl-8">
               {STEPS.map(([n, t, d], i) => (
                 <li key={n} className={`path-step-${i} relative`}>
                   <span className="absolute -left-8 top-2 h-3.5 w-3.5 rounded-full border-2 border-[#ff6a2b] bg-[#0d0b0a]" />
                   <div className="label text-[#ffb089]">{n}</div>
-                  <div className="display text-3xl sm:text-4xl">{t}</div>
-                  <p className="max-w-md text-sm text-white/70">{d}</p>
+                  <div className="display text-3xl text-[#f4ede2] sm:text-4xl">{t}</div>
+                  <p className="max-w-md text-sm text-white/85">{d}</p>
                 </li>
               ))}
             </ol>
@@ -139,12 +165,12 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         <h2 className="display reveal mb-10 max-w-3xl text-[clamp(2.4rem,6vw,5rem)] leading-[0.95]">Everything between "applied" and "accepted".</h2>
         <div className="grid auto-rows-[220px] gap-4 md:grid-cols-6">
           <div className="reveal glass relative overflow-hidden rounded-3xl p-6 md:col-span-3 md:row-span-2">
-            <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="A desk with a signed job offer letter and a pen" className="absolute inset-0 h-full w-full object-cover opacity-90" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+            <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="A wooden desk with a printed job offer letter and pen ready for review" className="absolute inset-0 h-full w-full object-cover opacity-90" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
             <div className="relative flex h-full flex-col justify-end text-[#f4ede2]">
               <FileText className="mb-3 text-[#ff6a2b]" />
-              <h3 className="display text-4xl">Tailored resume & cover letter</h3>
-              <p className="mt-1 max-w-sm text-sm text-white/75">Written per job from your resume text (read it before use). Export to PDF or DOCX with the date in the file name.</p>
+              <h3 className="display text-4xl">Tailored resume &amp; cover letter</h3>
+              <p className="mt-1 max-w-sm text-sm text-white/85">Written per job from your resume text (read it before use). Export to PDF or DOCX with the date in the file name.</p>
             </div>
           </div>
           <Tile cls="md:col-span-3" icon={<Gauge />} title="Candid fit score" body="0 to 100 against your own resume, with strengths, gaps and missing keywords. (Example score shown; real scores need your Gemini key.)" big="87" />
@@ -156,37 +182,39 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         </div>
       </section>
 
-      {/* PRIVATE + CTA */}
-      <section id="private" className="relative overflow-hidden bg-[#0d0b0a] px-5 py-28 text-[#f4ede2] sm:px-10 grain">
-        <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="" role="presentation" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+      {/* PRIVATE + CTA (no duplicated desk-offer.webp) */}
+      <section id="private" className="relative overflow-hidden bg-gradient-to-b from-[#17110d] via-[#0d0b0a] to-[#0d0b0a] px-5 py-28 text-[#f4ede2] sm:px-10 grain">
         <div className="relative mx-auto max-w-5xl text-center">
           <Lock className="reveal mx-auto mb-5 text-[#ff6a2b]" />
           <h2 className="display reveal text-[clamp(2.6rem,8vw,7rem)] leading-[0.92]">Your resume lives in <span className="italic text-[#ff6a2b]">your browser.</span></h2>
-          <p className="reveal mx-auto mt-6 max-w-xl text-white/70">Your resume, jobs and API key are saved in this browser's local storage, not in our database. When you use an AI feature, the text it needs goes through this app to Google Gemini for that request. If you sign in, your name, email and visit dates are kept in the owner's private Google Sheet (see Privacy). Export a backup any time.</p>
-          <button onClick={enter} className="reveal mt-10 inline-flex items-center gap-2 rounded-full bg-[#ff6a2b] px-8 py-4 text-lg font-medium text-[#1a0c05] hover:opacity-90 cursor-pointer">Start your path <ArrowUpRight /></button>
+          <p className="reveal mx-auto mt-6 max-w-xl text-white/80">Public tools (Scam Shield, Offer Shield, Government Jobs) run client-side with zero server PII. Your resume, jobs and API key stay in this browser's local storage. When you use an AI feature, the text it needs goes through this app to Google Gemini for that request. Export a backup or delete your data any time.</p>
+          <button onClick={enter} className="reveal mt-10 inline-flex items-center gap-2 rounded-full bg-[#ff6a2b] px-8 py-4 text-lg font-medium text-[#1a0c05] hover:opacity-90 cursor-pointer">Open Free Workspace <ArrowUpRight /></button>
         </div>
       </section>
       <div className="px-5 pt-8 sm:px-10"><EarlyAccessNote /></div>
       <footer className="grid gap-4 px-5 py-8 text-sm text-muted-foreground sm:px-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="display text-xl text-foreground">Job Acquisition OS</span>
-          <nav aria-label="Footer" className="flex flex-wrap items-center gap-5">
-            <a href="/voice-practice" className="label inline-flex min-h-11 items-center hover:text-primary" data-testid="nav-voice">Voice interview practice</a>
-            <a href="/gov-jobs" className="label inline-flex min-h-11 items-center hover:text-primary">Government jobs</a>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-4">
             <a href="/scam-shield" className="label inline-flex min-h-11 items-center hover:text-primary">Scam Shield</a>
             <a href="/offer-shield" className="label inline-flex min-h-11 items-center hover:text-primary">Offer Shield</a>
+            <a href="/gov-jobs" className="label inline-flex min-h-11 items-center hover:text-primary">Government jobs</a>
+            <a href="/voice-practice" className="label inline-flex min-h-11 items-center hover:text-primary" data-testid="nav-voice">Voice interview</a>
+            <a href="/employers" className="label inline-flex min-h-11 items-center hover:text-primary">For Employers</a>
             <a href="/feedback" className="label inline-flex min-h-11 items-center hover:text-primary">Share feedback</a>
-            <a href="/feedback#comments" className="label inline-flex min-h-11 items-center hover:text-primary">Comments</a>
             <ShareButton className="label inline-flex min-h-11 items-center cursor-pointer hover:text-primary" />
             <a href="/about" className="label inline-flex min-h-11 items-center hover:text-primary">About</a>
             <a href="/terms" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Terms</a>
-            <a href="/privacy" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Privacy & security</a>
-            <a href="/privacy#delete" className="label inline-flex min-h-11 items-center hover:text-primary">Delete my data</a>
+            <a href="/privacy" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Privacy</a>
+            <a href="/security" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Security</a>
+            <a href="/accessibility" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Accessibility</a>
+            <a href="/refund-policy" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Refund Policy</a>
+            <a href="/contact" className="label inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Contact</a>
           </nav>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span><a href="/about" className="inline-flex min-h-11 items-center hover:text-primary">{CREDIT}</a> · {COPYRIGHT}</span>
-          <span>Code under MIT licence; name and logo not licensed. This site sets no cookies of its own (Google sign-in may set Google's). Your resume and jobs are kept in this browser's local storage.</span>
+          <span>{GOODWILL_COPY}</span>
         </div>
       </footer>
     </div>

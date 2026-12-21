@@ -20,17 +20,37 @@ const str = (v: unknown, n: number) => String(v ?? "").replace(/[ \t]+\n/g, "\n"
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const SPAMMY = /\b(viagra|casino|crypto ?(giveaway|airdrop)|loan offer|escort|porn|bit\.ly|seo services|backlinks?)\b/i;
 
-/** Honeypot, time trap, size, link and word limits. Returns cleaned fields or throws. */
+const PII_UPI_RE = /\b[a-z0-9._-]{2,}@(?:ok(?:axis|hdfcbank|icici|sbi)|ybl|ibl|axl|paytm|upi|apl|fbl|jupiteraxis|pingpay|waaxis|wahdfcbank|waicici|wasbi|airtel|icici|sbi|hdfcbank|axisbank|kotak|indus|rbl|yesbank)\b/gi;
+const PII_EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+const PII_PHONE_RE = /(?<!\d)(?:(?:\+?91[\s.-]?|0)[6-9]\d{4}[\s.-]?\d{5}|(?:\+?91[\s.-]?|0)[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|[6-9]\d{4}[\s.-]?\d{5}|[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})(?!\d)/g;
+
+/**
+ * Strips phone numbers, email addresses, and UPI IDs from public feedback/comment text
+ * so accidental PII never lands in public comments or feedback logs.
+ */
+export function stripFeedbackPii(text: string): { cleaned: string; strippedCount: number } {
+  let count = 0;
+  const replacer = () => { count++; return "[redacted]"; };
+  const cleaned = String(text ?? "")
+    .replace(PII_UPI_RE, replacer)
+    .replace(PII_EMAIL_RE, replacer)
+    .replace(PII_PHONE_RE, replacer);
+  return { cleaned, strippedCount: count };
+}
+
+/** Honeypot, time trap, size, link, PII-stripping and word limits. Returns cleaned fields or throws. */
 function screen(b: any, minMsg: number, maxMsg: number) {
   if (str(b.website, 200)) throw new ApiError(400, "Could not send.", "SPAM"); // hidden field: people leave it empty
   if ((Number(b.elapsedMs) || 0) < 2500) throw new ApiError(400, "That was very fast. Please wait a moment and send again.", "TOO_FAST");
-  const message = str(b.message, maxMsg + 1);
-  if (message.length < minMsg) throw new ApiError(400, `Please write at least ${minMsg} characters.`, "TOO_SHORT");
-  if (message.length > maxMsg) throw new ApiError(400, `Please keep it under ${maxMsg} characters.`, "TOO_LONG");
-  if ((message.match(/https?:\/\//g) || []).length > 2 || SPAMMY.test(message)) throw new ApiError(400, "This looks like spam, so it was not sent. Remove links and try again.", "SPAM");
+  const rawMessage = str(b.message, maxMsg + 1);
+  if (rawMessage.length < minMsg) throw new ApiError(400, `Please write at least ${minMsg} characters.`, "TOO_SHORT");
+  if (rawMessage.length > maxMsg) throw new ApiError(400, `Please keep it under ${maxMsg} characters.`, "TOO_LONG");
+  if ((rawMessage.match(/https?:\/\//g) || []).length > 2 || SPAMMY.test(rawMessage)) throw new ApiError(400, "This looks like spam, so it was not sent. Remove links and try again.", "SPAM");
+  const { cleaned: message } = stripFeedbackPii(rawMessage);
+  const { cleaned: name } = stripFeedbackPii(str(b.name, 60));
   const email = str(b.email, 120);
   if (email && !EMAIL.test(email)) throw new ApiError(400, "That email address does not look right. Leave it empty or fix it.", "BAD_EMAIL");
-  return { name: str(b.name, 60), email, message, page: str(b.page, 120) };
+  return { name, email, message, page: str(b.page, 120) };
 }
 
 async function call(payload: object) {
@@ -64,7 +84,7 @@ export async function listComments() {
   const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(15000) });
   const d: any = await r.json().catch(() => ({}));
   if (!d.ok) throw new ApiError(502, "Comments could not be loaded right now.", "UPSTREAM");
-  const data = (d.comments || []).map((c: any) => ({ id: str(c.id, 20), at: str(c.at, 30), name: str(c.name, 60) || "Anonymous", message: str(c.message, 1500), page: str(c.page, 120), reply: str(c.reply, 1500), replyAt: str(c.replyAt, 30) }));
+  const data = (d.comments || []).map((c: any) => ({ id: str(c.id, 20), at: str(c.at, 30), name: str(c.name, 60) || "Anonymous", message: stripFeedbackPii(str(c.message, 1500)).cleaned, page: str(c.page, 120), reply: str(c.reply, 1500), replyAt: str(c.replyAt, 30) }));
   cache = { at: Date.now(), data };
   return { comments: data, connected: true };
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import React from 'react';
 import { Card, Input, Label, PageHeader, Textarea } from '../components/ui';
 import ApiKeyCard from '../components/ApiKeyCard';
@@ -9,6 +10,12 @@ import DeleteDataButton from '../components/DeleteDataButton';
 import { ConsentBoxes } from '../components/ConsentBoxes';
 
 export default function SettingsPage() {
+  const [showH1b, setShowH1b] = useState<boolean>(() => { try { return localStorage.getItem('jaos_show_h1b') === '1'; } catch { return false; } });
+  const toggleH1b = (on: boolean) => {
+    setShowH1b(on);
+    try { localStorage.setItem('jaos_show_h1b', on ? '1' : '0'); } catch { /* ignore */ }
+    window.dispatchEvent(new Event('jaos-pref-change'));
+  };
   const { profile, setProfile, user } = useApp();
   return (
     <>
@@ -33,6 +40,14 @@ export default function SettingsPage() {
           <Textarea id="ai" rows={4} value={profile.aiInstructions} onChange={(e) => setProfile({ ...profile, aiInstructions: e.target.value })} placeholder="e.g. Keep a warm, direct tone. Never mention my current employer in outreach." />
         </Card>
       </div>
+          <Card className="mt-5 grid gap-2" data-testid="settings-sidebar-prefs">
+        <h2 className="text-lg font-medium">Optional sidebar modules</h2>
+        <label className="flex min-h-11 items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" className="h-4 w-4 shrink-0" checked={showH1b} onChange={(e) => toggleH1b(e.target.checked)} data-testid="toggle-h1b-sidebar" />
+          <span>Show H-1B 60-day sprint tool in the sidebar</span>
+        </label>
+        <p className="text-xs text-muted-foreground">Hidden by default to keep navigation focused. Saved only in this browser.</p>
+      </Card>
     </>
   );
 }

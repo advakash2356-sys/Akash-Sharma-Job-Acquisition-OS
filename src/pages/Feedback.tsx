@@ -7,7 +7,7 @@ import { track } from '../lib/analytics';
 import EarlyAccessNote from '../components/EarlyAccessNote';
 import Comments from '../components/Comments';
 
-const PAGES = ['Whole site', 'Home page', 'Guided setup', 'Jobs', 'Job page / application pack', 'Tailored resume', 'Cover letter', 'Outreach', 'Dashboard', 'Settings', 'Other'];
+const PAGES = ['Whole site', 'Home page', 'Scam Shield', 'Offer Shield', 'Government Jobs', 'Voice interview (beta)', 'For Employers', 'Guided setup', 'Jobs', 'Job page / application pack', 'Tailored resume', 'Cover letter', 'Outreach', 'Dashboard', 'Settings', 'Other'];
 
 /** Feedback form for anyone, no login. Saved to Akash's private Google Sheet via this site's server; Akash gets an email per entry. */
 export default function Feedback() {
@@ -52,7 +52,7 @@ export default function Feedback() {
           </div>
           <div className="hidden" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" name="website" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} /></label></div>
           <div><Label htmlFor="ft">Your feedback</Label><Textarea id="ft" rows={6} maxLength={3000} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} placeholder="What worked, what didn't, what you wish it did." /></div>
-          <p className="text-xs text-muted-foreground">Saved privately for Akash (a Google Sheet only he can open). Please do not paste your resume, phone number or API key.</p>
+          <p className="text-xs text-muted-foreground" data-testid="feedback-pii-note">Saved privately for Akash Sync Agent. Phone numbers, email addresses, and UPI IDs are automatically stripped from submissions for your privacy. Need to remove content? <a className="text-primary underline" href="/contact#takedown" data-testid="takedown-link">Report / Request Takedown</a>.</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={!ok || state === 'sending'} data-testid="send-feedback">{state === 'sending' ? 'Sending…' : 'Send feedback'}</Button>
             {state === 'sent' && <span role="status" className="text-sm text-primary">Thank you! Akash has been notified.</span>}

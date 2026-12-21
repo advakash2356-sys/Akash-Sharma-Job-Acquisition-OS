@@ -34,7 +34,7 @@ export default function Overview() {
   return (
     <>
       <section className="grain relative mb-8 overflow-hidden rounded-[28px] fade-up">
-        <img src="/hero-poster.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src="/hero-poster.webp" srcSet="/hero-poster-768.webp 768w, /hero-poster.webp 1280w" sizes="100vw" width={1280} height={720} decoding="async" alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/20" />
         <div className="relative px-6 pb-8 pt-28 text-[#f4ede2] sm:px-10 sm:pt-40">
           <p className="label mb-2 text-[#ffb089]">{new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</p>

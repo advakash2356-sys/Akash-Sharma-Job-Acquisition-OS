@@ -12,14 +12,14 @@ import { inDomain } from "../src/lib/gov/domain.js";
  *  3) redirects are never followed automatically: each hop is re-validated with the same rules, at most MAX_HOPS hops;
  *  4) per-request timeout. Akash Sync Agent.
  */
-export const MAX_HOPS = 4;
+export const MAX_HOPS = 2;
 export function isPrivateIp(ip: string): boolean {
   const v = net.isIP(ip); if (!v) return true;
   if (v === 6) {
     const s = ip.toLowerCase();
     const m = s.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/); if (m) return isPrivateIp(m[1]);
     const mh = s.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/); if (mh) { const a = parseInt(mh[1], 16), b = parseInt(mh[2], 16); return isPrivateIp([a >> 8, a & 255, b >> 8, b & 255].join(".")); }
-    return s === "::" || s === "::1" || /^(fc|fd)/.test(s) || /^fe[89ab]/.test(s) || /^ff/.test(s) || /^2001:db8/.test(s) || /^64:ff9b:/.test(s) || /^100::/.test(s);
+    return s === "::" || s === "::1" || /^(fc|fd)/.test(s) || /^fe[89ab]/.test(s) || /^ff/.test(s) || /^2001:db8/.test(s) || /^64:ff9b:/.test(s) || /^100::/.test(s) || /^2002:/.test(s);
   }
   const [a, b, c] = ip.split(".").map(Number);
   return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224;
@@ -69,3 +69,22 @@ export async function checkHealthSafe(url: string, ua: string, opts: { req?: Req
   if (r.status === 0 || [403, 404, 405, 501].includes(r.status) || r.status >= 500) { const g = await safeRequest(url, "GET", ua, opts); if (g.blocked) return { state: "unchecked", status: 0, checkedAt: at, blocked: g.blocked }; if (g.status) r = g; }
   return { state: r.status ? classify(r.status) : "unknown", status: r.status, checkedAt: at };
 }
+
+/** A Fetcher for the ATS connectors: any public https host (not only .gov.in), same connect-time IP guard, manual re-validated
+ *  redirects (max MAX_HOPS), 3 MB body cap, timeout. Used by the cron function, scripts/ingest-ats.mjs and "Add a company". */
+export const safeFetcher = (url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}, ms = 5000): Promise<{ status: number; ok: boolean; text(): Promise<string> }> =>
+  new Promise((resolve, reject) => {
+    const go = (cur: string, hop: number) => {
+      const c = checkUrl(cur, false); if (!c.url) return reject(new Error("blocked: " + c.why)); if (hop > MAX_HOPS) return reject(new Error("blocked: too many redirects"));
+      const r = https.request(c.url, { method: init.method || "GET", headers: { ...(init.headers || {}), ...(init.body ? { "content-length": String(Buffer.byteLength(init.body)) } : {}) }, lookup: guardedLookup, timeout: ms, agent: false }, (res) => {
+        const st = res.statusCode || 0;
+        if (st >= 300 && st < 400 && res.headers.location) { res.destroy(); try { return go(new URL(res.headers.location, c.url).href, hop + 1); } catch { return reject(new Error("blocked: bad redirect")); } }
+        const chunks: Buffer[] = []; let n = 0;
+        res.on("data", (b: Buffer) => { n += b.length; if (n > 3_000_000) { res.destroy(); } else chunks.push(b); });
+        const fin = () => resolve({ status: st, ok: st >= 200 && st < 300, text: async () => Buffer.concat(chunks).toString("utf8") });
+        res.on("end", fin); res.on("close", fin);
+      });
+      r.on("timeout", () => r.destroy(Object.assign(new Error("timeout"), { name: "TimeoutError" }))); r.on("error", reject); if (init.body) r.write(init.body); r.end();
+    };
+    go(url, 0);
+  });

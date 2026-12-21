@@ -2,10 +2,12 @@ import { ANALYTICS_HOST, ANALYTICS_ON, gpcOn } from '../lib/analytics';
 import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button, Card, PageHeader } from '../components/ui';
+import { ConsentBoxes } from '../components/ConsentBoxes';
 import DeleteDataButton from '../components/DeleteDataButton';
 
 const Item = ({ t, children }: { t: string; children: React.ReactNode }) => (
-  <Card><h2 className="mb-2 text-3xl">{t}</h2><div className="grid gap-2 text-sm leading-relaxed text-muted-foreground">{children}</div></Card>
+  <Card><h2 className="mb-2 text-3xl">{t}</h2><div className="grid gap-2 text-sm leading-relaxed text-muted-foreground">{children}</div><p className="mt-3 text-sm" data-testid="privacy-direct-jobs"><b>Direct employer jobs.</b> The job list is a set of files with public job postings only (no personal data). Our server in Mumbai refreshes them once a day and keeps a copy in Vercel Blob, Vercel's file store; your browser downloads them from that Vercel address (a *.public.blob.vercel-storage.com domain) or from this site, so Vercel sees your IP address and browser details in its request logs, as for any file. Filtering and the pre-flight check run in your browser against your resume, which stays in this browser. "Save to tracker" can store a copy of your resume text with that job in this browser only, and only while you have ticked the optional CV-storage consent; that copy is deleted automatically when the consent expires (six months) or you withdraw it. "Add a company career page" sends only the link you paste to our server, which works out the job board and calls that board's public jobs feed; we do not store the link or the results, and the "queue" stays in this browser until you share it. Share cards are drawn on your device; the WhatsApp and LinkedIn links contain only the tool's web address.</p>
+</Card>
 );
 
 export default function Privacy() {
@@ -83,6 +85,7 @@ export default function Privacy() {
           <div id="delete"><DeleteDataButton label="Delete my data (everything in this browser)" /></div>
           {done && <p role="status" className="text-primary">Deleted. Reloading…</p>}
         </Item>
+        <div id="consent"><ConsentBoxes where="privacy" /></div>
       </div>
     </>
   );

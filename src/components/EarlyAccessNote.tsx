@@ -1,7 +1,7 @@
 import { Sparkles } from 'lucide-react';
 import { cn } from '../lib/utils';
 
-export const EARLY_ACCESS = "Free during early access. Paid plans may be introduced later; we'll give advance notice and no one is charged without opting in.";
+export const EARLY_ACCESS = "100% free for job seekers. Scam Shield, Offer Shield, Government Jobs, and the core workspace are free to use — funded by optional add-ons and verified employer tools.";
 
 export default function EarlyAccessNote({ className }: { className?: string }) {
   return (

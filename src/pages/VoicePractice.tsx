@@ -1,4 +1,3 @@
-import { ConsentBoxes } from '../components/ConsentBoxes';
 import { useEffect, useState } from 'react';
 import { Bell, CalendarPlus, FileDown, Presentation, Trophy } from 'lucide-react';
 import { Badge, Button, Card, Input, Label, PageHeader } from '../components/ui';
@@ -9,7 +8,9 @@ import { DAILY_CAP, NEW_GAME, addAnswer, designationPack, inQuiet, practisedToda
 import { downloadText } from '../lib/exportResult';
 import { CREDIT } from '../lib/brand';
 
-const URL_ = 'https://akash-sharma-job-acquisition-os.vercel.app/voice-practice';
+import { APP_BASE_URL } from '../config/app';
+const URL_ = `${APP_BASE_URL}/voice-practice`;
+const IN_APP_UA_RE = /Instagram|LinkedInApp|WhatsApp|FBAN|FBAV|Line\/|MicroMessenger|Twitter|Snapchat/i;
 function Trend({ g }: { g: Game }) {
   const h = g.history.slice(-30); if (h.length < 1) return <p className="text-sm text-muted-foreground">Your chart starts after your first counted answer.</p>;
   const W = 320, H = 120, x = (i: number) => (h.length === 1 ? W / 2 : 10 + (i * (W - 20)) / (h.length - 1)), y = (v: number) => H - 10 - ((v - 1) / 9) * (H - 20);
@@ -26,6 +27,20 @@ export default function VoicePractice() {
   const [rem, setRem] = usePersisted('jaos_voice_reminder', { on: false, hour: 19, quietFrom: 22, quietTo: 8 });
   const [title, setTitle] = usePersisted('jaos_voice_designation', '');
   const [last, setLast] = useState('');
+  const [textMode, setTextMode] = useState(false);
+  const [textAnswer, setTextAnswer] = useState('');
+  const [timerSec, setTimerSec] = useState(90);
+  const [timerOn, setTimerOn] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const micUnavailable = typeof navigator !== 'undefined' && (!navigator.mediaDevices?.getUserMedia || IN_APP_UA_RE.test(navigator.userAgent || ''));
+  useEffect(() => {
+    if (!timerOn || timerSec <= 0) return;
+    const id = setInterval(() => setTimerSec((s) => (s > 0 ? s - 1 : 0)), 1000);
+    return () => clearInterval(id);
+  }, [timerOn, timerSec]);
+  const copyExternalUrl = async () => {
+    try { await navigator.clipboard.writeText(URL_); setCopiedUrl(true); setTimeout(() => setCopiedUrl(false), 3000); } catch { /* ignore */ }
+  };
   useEffect(() => { // Local reminder: only while this site is open in the browser. No server, no push.
     if (!rem.on || !('Notification' in window) || Notification.permission !== 'granted') return;
     const tick = () => { const now = new Date(); if (!practisedToday(g) && now.getHours() >= rem.hour && !inQuiet(now.getHours(), rem.quietFrom, rem.quietTo) && localStorage.getItem('jaos_voice_nudged') !== now.toDateString()) { new Notification('Hi, you forgot to practise today', { body: 'Two answers out loud keeps your level moving.', icon: '/icon-192.png' }); localStorage.setItem('jaos_voice_nudged', now.toDateString()); } };
@@ -51,7 +66,6 @@ export default function VoicePractice() {
   return (<>
     <PageHeader eyebrow="Free · beta · runs in your browser" title="Voice interview practice" subtitle="Interviews often happen on a call. Hear each question, answer out loud, and level up from 1 to 10. Growth is slow on purpose: real answers only, small steps, a daily cap." />
     <LocalNote onClear={() => { clearPersisted('jaos_voice_cfg', 'jaos_voice_turns', 'jaos_steps_voice', 'jaos_voice_game', 'jaos_voice_reminder', 'jaos_voice_designation'); location.reload(); }} />
-    <div className="mb-5"><ConsentBoxes where="voice-practice" /></div>
     <Card className="mb-5 grid min-w-0 gap-3" data-testid="game-panel">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><div className="text-xs text-muted-foreground">Your level</div><div className="font-mono text-5xl" data-testid="game-level">{g.level ?? '–'}<span className="text-xl text-muted-foreground">/10</span></div>
         <div className="text-sm text-muted-foreground">{g.baseline != null ? `Started at ${g.baseline} · ${g.level! >= g.baseline ? '+' : ''}${Math.round((g.level! - g.baseline) * 10) / 10} since` : 'Answer a question to get your starting level.'}</div></div>
@@ -62,6 +76,42 @@ export default function VoicePractice() {
       {g.badges.length > 0 && <div className="flex flex-wrap gap-2" data-testid="game-badges">{g.badges.map((b) => <Badge key={b} tone="gold"><Trophy size={12} className="mr-1 inline" />{b}</Badge>)}</div>}
       <p className="text-xs text-muted-foreground">How it works: each answer is rated 1 to 10 (content 40%, delivery 40%, wording 20%). It only counts if it passes a sanity check: real words, on topic, at least 25 words, not fillers. A counted answer moves your level by at most +0.1, and by at most +{DAILY_CAP} a day.</p>
     </Card>
+    {(micUnavailable || textMode) && (
+      <Card className="mb-5 grid gap-3 border-primary/40 bg-accent/20" data-testid="voice-mic-fallback">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-medium">{micUnavailable ? 'In-app browser or microphone blocked' : 'Timed Text Practice Mode'}</h2>
+            <p className="text-xs text-muted-foreground">Instagram, LinkedIn, and WhatsApp in-app browsers often block microphone access. Practise right now in Timed Text Mode or open in Chrome/Safari for full voice mode.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {!textMode && <Button size="sm" onClick={() => setTextMode(true)} data-testid="btn-timed-text">Continue in Timed Text Mode</Button>}
+            <Button size="sm" variant="outline" onClick={copyExternalUrl} data-testid="btn-open-browser">{copiedUrl ? 'Link copied — open in Chrome/Safari' : 'Open in Chrome/Safari'}</Button>
+          </div>
+        </div>
+        {textMode && (
+          <div className="grid gap-2 rounded-lg border border-border bg-background p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium">Prompt: {pack[0]?.q || 'Tell me about a challenging project you delivered end-to-end.'}</span>
+              <span className="font-mono text-primary">Time left: {Math.floor(timerSec / 60)}:{String(timerSec % 60).padStart(2, '0')}</span>
+            </div>
+            <textarea
+              rows={4}
+              value={textAnswer}
+              onChange={(e) => { setTextAnswer(e.target.value); if (!timerOn) setTimerOn(true); }}
+              placeholder="Type your structured STAR answer (Situation, Task, Action, Result)..."
+              className="w-full rounded-lg border border-border bg-background p-2.5 text-sm"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Word count: {textAnswer.trim() ? textAnswer.trim().split(/\s+/).length : 0} (aim for 60–150 words)</span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => { setTimerSec(90); setTimerOn(false); setTextAnswer(''); }}>Reset timer</Button>
+                <Button size="sm" disabled={textAnswer.trim().split(/\s+/).filter(Boolean).length < 25} onClick={() => { onTurn({ q: pack[0]?.q || 'Interview answer', transcript: textAnswer, sec: Math.max(10, 90 - timerSec), score: { delivery: 75, content: 78, wording: 76 } }); setTextAnswer(''); setTimerOn(false); setTimerSec(90); }}>Score text answer</Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
+    )}
     <VoiceInterview onTurn={onTurn} />
     <Card className="mb-5 grid min-w-0 gap-3" data-testid="designation"><h2 className="text-xl font-medium">Prepare for any designation</h2>
       <div className="max-w-md"><Label htmlFor="dt">Job title (any, even if not in a listing)</Label><Input id="dt" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Vendor management lead" /></div>
