@@ -58,8 +58,9 @@ export default function ScamShield() {
           <div><Label htmlFor="sc" hint="optional">Company they claim</Label><Input id="sc" value={company} onChange={(e) => setCompany(e.target.value)} /></div>
           <div><Label htmlFor="sp" hint="optional">Their phone</Label><Input id="sp" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
         </div>
-        <div className="flex flex-wrap gap-2"><Button disabled={msg.trim().length < 10} onClick={() => setR(scanMessage({ message: msg, email, company, phone }))}><ShieldAlert size={16} /> Check for warning signs</Button>
+        <div className="flex flex-wrap gap-2"><Button aria-describedby={msg.trim().length < 20 ? 'scam-hint' : undefined} disabled={msg.trim().length < 20} onClick={() => setR(scanMessage({ message: msg, email, company, phone }))}><ShieldAlert size={16} /> Check for warning signs</Button>
           <Button variant="ghost" onClick={() => { setMsg(SAMPLE); setEmail(''); setCompany(''); setPhone('+91 98xxx xxxxx'); setR(null); }}>Try a sample (made up)</Button></div>
+        {msg.trim().length < 20 && <p id="scam-hint" className="text-sm text-muted-foreground" data-testid="scam-hint">Paste at least 20 characters of the recruiter message to scan.</p>}
       </Card>
       {r && <Card className="mb-5 grid gap-3" data-testid="scam-result">
         <div className="flex flex-wrap items-center gap-3"><span className="h-4 w-4 rounded-full" style={{ background: COLORS[r.verdict] }} /><Badge tone={r.verdict === 'red' ? 'danger' : r.verdict === 'amber' ? 'gold' : 'primary'}><span data-testid="scam-verdict">{r.verdict === 'red' ? 'Red' : r.verdict === 'amber' ? 'Amber' : 'Green'}</span></Badge><p className="font-medium">{r.headline}</p></div>
@@ -82,7 +83,7 @@ export default function ScamShield() {
         {ocr && <p className="text-sm text-muted-foreground">{ocr}</p>}
         {ar && <div className="grid gap-2" data-testid="agent-result">{ar.signs.length ? <ul className="grid gap-2">{ar.signs.map((s, i) => <li key={i} className="rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]"><b style={{ color: COLORS[s.level] }}>{s.title}</b> · {s.detail}{s.match && <span className="mt-1 block text-xs text-muted-foreground">Found: "{s.match}"</span>}</li>)}</ul> : <p className="text-sm">No fee or warning signs found by these rules.</p>}
           <ul className="list-disc pl-5 text-sm">{ar.advice.map((a) => <li key={a}>{a}</li>)}</ul></div>}
-        <a className="w-fit text-sm text-primary underline" href={RA_LINK} target="_blank" rel="noopener noreferrer">Check the agent on eMigrate (official list of active recruiting agents)</a>
+        <a className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline" href={RA_LINK} target="_blank" rel="noopener noreferrer">Check the agent on eMigrate (official list of active recruiting agents)</a>
         <ul className="grid gap-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{AGENT_SOURCES.map((s) => <li key={s.href}><a className="underline" href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}</ul>
         <p className="text-xs text-muted-foreground">Warning signs from simple rules, not a finding that any agent is a fraud. Information, not legal advice.</p>
       </Card>

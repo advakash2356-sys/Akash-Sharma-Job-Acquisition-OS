@@ -3,6 +3,12 @@ import { COMMON } from './commonWords';
 // Voice interview practice: rule-based scoring of content and delivery, all in the browser. Akash Sync Agent.
 export type Round = 'hr' | 'technical' | 'behavioural';
 export const ROUNDS: Record<Round, string> = { hr: 'HR', technical: 'Technical', behavioural: 'Behavioural' };
+/** Put the typed role into a question. Blank role: natural "this position" wording, never "this this role" or "a this role". */
+export function fillRole(q: string, role: string): string {
+  const r = role.trim();
+  if (!r) return q.replace(/this \{role\} role/g, 'this position').replace(/\bas an? \{role\}/g, 'in this position').replace(/\ban? \{role\} problem/g, 'a work problem').replace(/\{role\}/g, 'this position');
+  return q.replace(/\ba \{role\}/g, (/^[aeiou]/i.test(r) ? 'an ' : 'a ') + r).replace(/\{role\}/g, r);
+}
 /** Generic practice questions. {role} is replaced with the role the user types. */
 export const QUESTIONS: Record<Round, { q: string; follow: string; keys: string[] }[]> = {
   hr: [

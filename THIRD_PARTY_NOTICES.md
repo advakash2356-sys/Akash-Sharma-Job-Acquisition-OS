@@ -1,6 +1,6 @@
 # Third-party notices
 
-Job Acquisition OS (MIT, © 2026 Akash Sync Agent) reuses or adapts the following permissively licensed open-source work. Only MIT, Apache-2.0, BSD and ISC licences are used. No GPL, AGPL or unlicensed code is included. The original copyright and licence text of each project is reproduced below.
+Job Acquisition OS (MIT, © 2026 Akash Sync Agent) reuses or adapts the following permissively licensed open-source work. All code libraries are MIT, Apache-2.0, BSD or ISC licensed. The four typefaces below are the one exception: they are SIL Open Font License 1.1 (OFL-1.1), which is a font licence and allows embedding and bundling in a site. No GPL, AGPL or unlicensed code is included. GSAP (its own "no charge" licence, not on that list) was removed on 13 Dec 2026 and replaced with our own motion code (src/lib/landingMotion.ts). The original copyright and licence text of each project is reproduced below.
 
 | Project | What is reused | Author | Licence | Link |
 |---|---|---|---|---|
@@ -452,3 +452,19 @@ No third-party code reused. Data is read on our server from: FreeHire public API
 
 ## Government Jobs country providers (src/lib/gov/*)
 No new dependencies. Source directory, India rules summary, ranking idea and AU/IT/US portal notes come from the "National Government Job Search Engine Playbook" supplied by Akash (1 Nov 2026); links re-checked from our server the same day. Code written for this project (MIT).
+
+
+## Fonts (self-hosted, SIL Open Font License 1.1)
+
+| Font | Package | Copyright holders | Licence | Link |
+|---|---|---|---|---|
+| Fraunces (variable) | @fontsource-variable/fraunces | The Fraunces Project Authors (Undercase Type) | OFL-1.1 | https://github.com/undercasetype/Fraunces |
+| Geist (variable) | @fontsource-variable/geist | Vercel, in collaboration with basement.studio | OFL-1.1 | https://github.com/vercel/geist-font |
+| Geist Mono (variable) | @fontsource-variable/geist-mono | Vercel, in collaboration with basement.studio | OFL-1.1 | https://github.com/vercel/geist-font |
+| Instrument Serif | @fontsource/instrument-serif | The Instrument Serif Project Authors (Rodrigo Fuenzalida, Jordan Egstad) | OFL-1.1 | https://github.com/Instrument/instrument-serif |
+
+OFL-1.1 full text: https://openfontlicense.org/open-font-license-official-text/ . The fonts are served from our own domain through the Fontsource packages (MIT packaging). They are not sold on their own and keep their names and licence.
+
+## Other libraries added or noted
+- Lenis (smooth scrolling): MIT, https://github.com/darkroomengineering/lenis
+- Landing-page animation: own code (no GSAP).
