@@ -69,3 +69,22 @@ export async function checkHealthSafe(url: string, ua: string, opts: { req?: Req
   if (r.status === 0 || [403, 404, 405, 501].includes(r.status) || r.status >= 500) { const g = await safeRequest(url, "GET", ua, opts); if (g.blocked) return { state: "unchecked", status: 0, checkedAt: at, blocked: g.blocked }; if (g.status) r = g; }
   return { state: r.status ? classify(r.status) : "unknown", status: r.status, checkedAt: at };
 }
+
+/** A Fetcher for the ATS connectors: any public https host (not only .gov.in), same connect-time IP guard, manual re-validated
+ *  redirects (max MAX_HOPS), 3 MB body cap, timeout. Used by the cron function, scripts/ingest-ats.mjs and "Add a company". */
+export const safeFetcher = (url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}, ms = 15000): Promise<{ status: number; ok: boolean; text(): Promise<string> }> =>
+  new Promise((resolve, reject) => {
+    const go = (cur: string, hop: number) => {
+      const c = checkUrl(cur, false); if (!c.url) return reject(new Error("blocked: " + c.why)); if (hop > MAX_HOPS) return reject(new Error("blocked: too many redirects"));
+      const r = https.request(c.url, { method: init.method || "GET", headers: { ...(init.headers || {}), ...(init.body ? { "content-length": String(Buffer.byteLength(init.body)) } : {}) }, lookup: guardedLookup, timeout: ms, agent: false }, (res) => {
+        const st = res.statusCode || 0;
+        if (st >= 300 && st < 400 && res.headers.location) { res.destroy(); try { return go(new URL(res.headers.location, c.url).href, hop + 1); } catch { return reject(new Error("blocked: bad redirect")); } }
+        const chunks: Buffer[] = []; let n = 0;
+        res.on("data", (b: Buffer) => { n += b.length; if (n > 3_000_000) { res.destroy(); } else chunks.push(b); });
+        const fin = () => resolve({ status: st, ok: st >= 200 && st < 300, text: async () => Buffer.concat(chunks).toString("utf8") });
+        res.on("end", fin); res.on("close", fin);
+      });
+      r.on("timeout", () => r.destroy(Object.assign(new Error("timeout"), { name: "TimeoutError" }))); r.on("error", reject); if (init.body) r.write(init.body); r.end();
+    };
+    go(url, 0);
+  });

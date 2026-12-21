@@ -344,6 +344,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 |---|---|---|
 | [google-auth-library](https://github.com/googleapis/google-auth-library-nodejs) (Google LLC) | Apache-2.0 | Verifies Google ID tokens on the server (audience, issuer, expiry). Licence text: https://www.apache.org/licenses/LICENSE-2.0 |
 | [@google/genai](https://github.com/googleapis/js-genai) (Google LLC) | Apache-2.0 | Gemini API client |
+| [@vercel/blob](https://github.com/vercel/storage) (Vercel Inc.) | Apache-2.0 | Publishes the daily-refreshed public job shards to Vercel Blob (free Hobby store) from the cron function. Its transitive zod is pinned to ^4.6.7 with an npm override so npm audit stays at 0 vulnerabilities. Licence text: https://www.apache.org/licenses/LICENSE-2.0 |
 
 ## Merged first-party code
 | Source | Licence | Use |
@@ -454,6 +455,10 @@ No third-party code reused. Data is read on our server from: FreeHire public API
 No new dependencies. Source directory, India rules summary, ranking idea and AU/IT/US portal notes come from the "National Government Job Search Engine Playbook" supplied by Akash (1 Nov 2026); links re-checked from our server the same day. Code written for this project (MIT).
 
 
+## JAOS v2 direct-employer job ingest (13 Dec 2026)
+
+No third-party code was copied. The connectors in server/ats/connectors.ts and scripts/ingest-ats.mjs were written clean-room against the public, documented job-board endpoints of Greenhouse, Lever, Ashby, Workday (CXS), SmartRecruiters and Workable, and against schema.org JobPosting markup. No new runtime library was added. crawl4ai (Apache-2.0) was considered for JS-heavy .gov pages but is not used, so it is not bundled; if it is added later, its Apache-2.0 notice goes here.
+Job data belongs to the employers who publish it; JAOS links back to each original posting.
 ## Fonts (self-hosted, SIL Open Font License 1.1)
 
 | Font | Package | Copyright holders | Licence | Link |

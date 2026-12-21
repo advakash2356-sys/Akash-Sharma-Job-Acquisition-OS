@@ -1,4 +1,6 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { KEY as CONSENT_KEY } from './lib/consent';
+import { purgeSnapshots } from './lib/snapshot';
 import { KanbanSquare, GraduationCap, LayoutDashboard, Briefcase, CalendarDays, FileText, Wand2, Send, Settings as Cog, LineChart, BarChart3, ShieldCheck, ShieldAlert, FileSearch, Globe, Menu, Sun, Moon, X, MessageSquare, Info, Fingerprint, Landmark, Search, Lock } from 'lucide-react';
 import { emptyProfile, type Job, type Profile } from './types';
 import { Ctx, type PageId } from './lib/state';
@@ -83,6 +85,8 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   const [profile, setProfile] = useLocalState<Profile>(scoped(PROFILE_KEY, uid), emptyProfile);
   const [jobs, setJobs] = useLocalState<Job[]>(scoped(JOBS_KEY, uid), []);
   // One-time migration of documents saved by older builds or imports in other shapes (e.g. a structured resume where text was expected).
+  // Resume snapshots live only as long as the CV-storage consent: purge on load, on any consent change, hourly and when the tab regains focus.
+  useEffect(() => { const run = () => setJobs((js) => purgeSnapshots(js)); run(); window.addEventListener(CONSENT_KEY, run); document.addEventListener('visibilitychange', run); const t = setInterval(run, 3600_000); return () => { window.removeEventListener(CONSENT_KEY, run); document.removeEventListener('visibilitychange', run); clearInterval(t); }; }, []);
   useEffect(() => { if (Array.isArray(jobs) && jobs.some(needsMigration)) setJobs((js) => js.map(normaliseJob)); }, [jobs]);
   const [page, setPage] = useState<PageId>(() => hashPage() || ((profile.resumeText || '').trim().length < 50 ? 'setup' : 'overview'));
   const [selectedJobId, setSelectedJobId] = useLocalState<string>(scoped('jaos_current_job', uid), (location.hash.match(/^#\/app\/job\/(.+)$/) || [])[1] ? decodeURIComponent(location.hash.match(/^#\/app\/job\/(.+)$/)![1]) : '');
