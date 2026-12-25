@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, Input, Label } from './ui';
-import { clearUserApiKey, getUserApiKey, setUserApiKey, usingGuestKey } from '../lib/userApiKey';
+import { clearUserApiKey, isKeyPersisted, setUserApiKey, usingGuestKey } from '../lib/userApiKey';
 import { callAi } from '../lib/api';
 import { useAiReady } from '../lib/aiReady';
 
@@ -10,6 +10,7 @@ export const KEY_URL = 'https://aistudio.google.com/apikey';
 export default function ApiKeyCard({ prominent }: { prominent?: boolean }) {
   const [value, setValue] = useState('');
   const [show, setShow] = useState(false);
+  const [persistLocal, setPersistLocal] = useState(() => isKeyPersisted());
   const [testing, setTesting] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const { hasKey } = useAiReady();
@@ -20,10 +21,10 @@ export default function ApiKeyCard({ prominent }: { prominent?: boolean }) {
   const save = () => {
     if (!value.trim()) return setMsg({ ok: false, text: 'Paste a key first.' });
     const w = shape(value); if (w) return setMsg({ ok: false, text: w });
-    setUserApiKey(value); setValue(''); setMsg({ ok: true, text: 'Key saved in this browser only. Use Test key to check it.' });
+    setUserApiKey(value, persistLocal); setValue(''); setMsg({ ok: true, text: persistLocal ? 'Key saved in localStorage on this browser. Use Test key to check it.' : 'Key saved for this tab session (sessionStorage). Use Test key to check it.' });
   };
   const test = async () => {
-    if (value.trim()) { const w = shape(value); if (w) return setMsg({ ok: false, text: w }); setUserApiKey(value); setValue(''); }
+    if (value.trim()) { const w = shape(value); if (w) return setMsg({ ok: false, text: w }); setUserApiKey(value, persistLocal); setValue(''); }
     setTesting(true); setMsg({ ok: true, text: 'Testing with Google. This can take up to 20 seconds.' });
     try { await callAi('test-key', {}); setMsg({ ok: true, text: 'The key works. AI features are ready.' }); }
     catch (e: any) { setMsg({ ok: false, text: e.message || 'Test failed.' }); }
@@ -48,6 +49,13 @@ export default function ApiKeyCard({ prominent }: { prominent?: boolean }) {
         <Button variant="outline" onClick={() => setShow(!show)} aria-label={show ? 'Hide key' : 'Show key'}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</Button>
       </div>
       {value && <p id="key-len" className="mt-1 text-xs text-muted-foreground">{value.trim().length} characters{value.trim().length < 30 ? ' (looks cut off; new keys start with "AQ." and are about 53 characters)' : '. Press Test key to check it with Google.'}</p>}
+      <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs text-muted-foreground">
+        <input type="checkbox" data-testid="key-persist-local" checked={persistLocal} onChange={(e) => setPersistLocal(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#ff6a2b]" />
+        <span>Remember my API key across browser restarts (saves to <code>localStorage</code> instead of this tab's <code>sessionStorage</code>).</span>
+      </label>
+      <p data-testid="billing-key-warning" className="mt-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-foreground">
+        <b>Security note:</b> Do not paste an unrestricted billing-enabled API key. Use a free-tier or spend-capped Gemini key.
+      </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={save}>Save key</Button>
         <Button variant="outline" onClick={test} disabled={testing || (!hasKey && !value.trim())}>{testing ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Test key</Button>

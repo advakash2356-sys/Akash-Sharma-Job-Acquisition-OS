@@ -3,6 +3,7 @@ import { ExternalLink, RefreshCw } from 'lucide-react';
 import { Badge, Button, Card, Input, Label, Select } from './ui';
 import { usePersisted } from '../lib/persist';
 import { downloadText } from '../lib/exportResult';
+import { toCsvCell } from '../lib/csvSafe';
 import { ADV0, EMP, QUALS, SECTORS, TIERS, advCount, advFromProfile, govResults, type Adv } from '../lib/gov/filter';
 import { LABEL_TEXT, matchLabel, profileOverlap } from '../lib/gov/rank';
 import type { Cat, Profile } from '../lib/govJobs';
@@ -98,7 +99,7 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
   const list0 = res.list.filter((p) => track === 'all' || govTrack(p) === track);
   const list = useRm ? list0.map((p, i) => ({ p, i, m: matchResume(p, facts) })).sort((a, b) => b.m.score - a.m.score || a.i - b.i).map((x) => x.p) : list0;
   const chip = (on: boolean, label: string, onClick: () => void, id?: string) => <button type="button" key={label} aria-pressed={on} onClick={onClick} data-testid={id} className={`min-h-9 cursor-pointer rounded-full border px-3 py-1 text-sm ${on ? 'border-primary bg-accent text-primary' : 'border-border hover:bg-muted'}`}>{label}</button>;
-  const csv = () => downloadText('gov-postings.csv', ['title,org,state,location,last_date,pay,vacancies,notice'].concat(list.map((p) => [p.title, p.org, p.state, p.location, p.lastDate, p.pay, p.vacancies, p.noticeUrl].map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(','))).join('\n'), 'text/csv');
+  const csv = () => downloadText('gov-postings.csv', ['title,org,state,location,last_date,pay,vacancies,notice'].concat(list.map((p) => [p.title, p.org, p.state, p.location, p.lastDate, p.pay, p.vacancies, p.noticeUrl].map(toCsvCell).join(','))).join('\n'), 'text/csv');
   return (
     <Card className="mb-5 grid min-w-0 gap-3" data-testid="gov-postings">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-medium">Live government job postings</h2>

@@ -70,6 +70,9 @@ h1, h2, .display { font-family: var(--font-serif); letter-spacing: -0.02em; font
 @media (min-width: 768px) { .grain::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); } }
 .glass { background: var(--glass); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); border: 1px solid var(--border); }
+.nav-pill-glass { background: rgba(255, 252, 246, 0.94); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); border: 1px solid rgba(22, 18, 15, 0.16); }
+.dark .nav-pill-glass { background: rgba(19, 15, 13, 0.94); border: 1px solid rgba(244, 237, 226, 0.18); }
+code, pre, .font-mono { font-feature-settings: "zero" 1; }
 .app-bg { position: fixed; inset: 0; z-index: -1; background: var(--background); }
 @media (min-width: 768px) { .app-bg::before { content: ""; position: absolute; inset: 0; background: url(/ridges-path-768.webp) center/cover; opacity: .10; } }
 .dark .app-bg::before { opacity: .22; }
@@ -91,7 +94,7 @@ h1, h2, .display { font-family: var(--font-serif); letter-spacing: -0.02em; font
 
 /* t488u mobile floor: no text under 13px, 44x44 touch targets, no sideways scroll below 768px. */
 @media (max-width: 767px) {
-  html, body { overflow-x: hidden; }
+  html, body { overflow-x: clip; }
   .text-xs, .label, [class*="text-[11px]"], [class*="text-[12px]"], [class*="text-[10px]"] { font-size: 13px !important; line-height: 1.45; }
   small, dt, dd, label { font-size: max(13px, 1em); }
   button, [role="button"], [role="tab"], a.inline-flex, select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height: 44px; }
@@ -104,8 +107,10 @@ h1, h2, .display { font-family: var(--font-serif); letter-spacing: -0.02em; font
 
 
 /* Landing motion (own code, replaces GSAP): sticky pin for the path scene and CSS reveals. Only active when JS has started the motion. */
-.motion-on .path-pin { height: calc(100vh + 2400px); }
-.motion-on .path-scene { position: sticky; top: 0; }
+@media (min-width: 768px) {
+  .motion-on .path-pin { height: calc(100svh + 2400px); }
+  .motion-on .path-scene { position: sticky; top: 0; }
+}
 .motion-on .hero-media, .motion-on .hero-copy, .motion-on .path-bg, .motion-on .path-line, .motion-on [class*="path-step-"] { will-change: transform; }
 .rv-hidden { opacity: 0; transform: translateY(50px); }
 .rv-hidden.rv-in { opacity: 1; transform: none; transition: opacity .9s cubic-bezier(.215,.61,.355,1), transform .9s cubic-bezier(.215,.61,.355,1); }

@@ -74,7 +74,7 @@ export default function ScamShield() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   return (
     <>
-      <PageHeader eyebrow="Free · runs in your browser" title="Scam Shield: check a recruiter's message" subtitle="Paste a job offer, call notes or email. It looks for warning signs such as fees, look-alike emails, pressure and chat-only contact, in English, Hindi and Hinglish. Nothing you paste leaves this device." />
+      <PageHeader eyebrow="Free · runs in your browser" title="Scam Shield: check a recruiter's message" subtitle="Paste a job offer, call notes or email. It looks for warning signs such as fees, look-alike emails, pressure and chat-only contact, in English, Hindi and Hinglish. Your pasted text stays in your browser; extracted company domains are queried via public DNS/RDAP to check domain age and mail records." />
       <LocalNote onClear={() => { clearPersisted('jaos_scam_inputs', 'jaos_steps_scam', KEY); location.reload(); }} />
             <Steps id="scam" title="Check an offer in 4 steps" steps={[{ title: 'Paste the message, or upload the PDF / screenshot', body: 'Then press "Check for warning signs".' }, { title: 'Read the verdict, then save or email it', body: 'Download the report, then attach it in your own email app, or use "Email it".' }, { title: 'Going abroad? Check the agent fee (Agent Check below)', body: 'Then look the agent up on eMigrate.' }, { title: 'Check the company is real (Employer Reality Check below)', body: 'Then compare the CIN/GSTIN with the official registers.' }]} />
       <Card className="mb-5 grid gap-3" data-testid="scam-form">
@@ -115,7 +115,7 @@ export default function ScamShield() {
         <div className="flex flex-wrap items-center gap-3"><span className="h-4 w-4 rounded-full" style={{ background: COLORS[r.verdict] }} /><Badge tone={r.verdict === 'red' ? 'danger' : r.verdict === 'amber' ? 'gold' : 'primary'}><span data-testid="scam-verdict">{r.verdict === 'red' ? 'Red' : r.verdict === 'amber' ? 'Amber' : 'Green'}</span></Badge><p className="font-medium">{r.headline}</p></div>
         {r.signs.length > 0 && <ul className="grid gap-2">{r.signs.map((s, i) => <li key={i} className="rounded-lg border border-border p-3 text-sm"><b style={{ color: COLORS[s.level] }}>{s.title}</b> · {s.detail}{s.match && <span className="mt-1 block text-xs text-muted-foreground">Found: "{s.match}"</span>}</li>)}</ul>}
         <div className="text-sm"><b>What to do</b><ul className="mt-1 list-disc pl-5">{r.advice.map((a) => <li key={a}>{a}</li>)}</ul></div>
-        <div className="flex flex-wrap gap-2"><a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" href={waLink(shareText(r))} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Warn friends on WhatsApp</a>
+        <div className="flex flex-wrap gap-2"><a className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 whitespace-nowrap" data-testid="scam-whatsapp-primary" href={waLink(shareText(r))} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Share on WhatsApp</a>
           <Button variant="outline" onClick={shareCard}><Download size={15} /> Share card (image)</Button>
           <Button variant="outline" data-testid="scam-card-wide" onClick={() => downloadCard({ size: 'wide', accent: COLORS[r.verdict], title: 'Job offer check', headline: r.verdict === 'red' ? 'Serious warning signs' : r.verdict === 'amber' ? 'Warning signs' : 'No warning signs found', lines: r.signs.slice(0, 4).map((x) => '•  ' + x.title), footer: [SCAM_SHARE_FOOTER, AUDIT_FOOTER] }, 'job-offer-check')}><Download size={15} /> Wide card 1200×630</Button>
           <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" data-testid="scam-linkedin" href={shareLinks(SITE + '/scam-shield', '').linkedin} target="_blank" rel="noopener noreferrer"><Share2 size={15} /> Share on LinkedIn</a>
@@ -151,7 +151,16 @@ export default function ScamShield() {
           <div><Label htmlFor="ew" hint="optional">Company website</Label><Input id="ew" value={site} onChange={(e) => setSite(e.target.value)} /></div>
         </div>
         {[checkCin(cin), checkGstin(gst)].filter(Boolean).map((c, i) => <p key={i} className="text-sm" data-testid="format-check"><Badge tone={c!.ok ? 'primary' : 'danger'}>{c!.ok ? 'Format OK' : 'Check this'}</Badge> {c!.note}</p>)}
-        <ul className="grid gap-2 text-sm">{lookups(company || 'the company', site).map((l) => <li key={l.href}><a className="text-primary underline" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a> <span className="text-muted-foreground">· {l.tip}</span></li>)}</ul>
+        <ul className="grid gap-2 text-sm">{lookups(company, site).map((l) => (
+          <li key={l.label}>
+            {'disabled' in l && l.disabled ? (
+              <span data-testid="complaints-search-disabled" aria-disabled="true" className="cursor-not-allowed font-medium text-muted-foreground">{l.label} (disabled)</span>
+            ) : (
+              <a className="text-primary underline" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
+            )}{' '}
+            <span className="text-muted-foreground">· {l.tip}</span>
+          </li>
+        ))}</ul>
         <p className="text-xs text-muted-foreground">Fee-scam signs to look for: asked to pay for training, kits, laptops or "refundable" deposits; offer without interview; a company that is not on MCA or is "Struck off".</p>
       </Card>
       <Card className="grid gap-3" data-testid="my-numbers">

@@ -47,12 +47,25 @@ export async function authedFetch(url: string, init: RequestInit, opts: CallOpts
   return go(t2);
 }
 
+type PublicAiConsentFn = (action: string) => Promise<boolean>;
+let publicAiConsentHandler: PublicAiConsentFn | null = null;
+export function registerPublicAiConsentHandler(fn: PublicAiConsentFn): () => void {
+  publicAiConsentHandler = fn;
+  return () => { if (publicAiConsentHandler === fn) publicAiConsentHandler = null; };
+}
+
 export async function callAi<T = any>(action: string, body: Record<string, unknown>, opts: CallOpts = {}): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const key = getUserApiKey();
   if (key) headers['x-user-gemini-key'] = key;
-  const res = await authedFetch(`/api/ai/${action}`, { method: 'POST', headers, body: JSON.stringify(body) }, opts, 'The AI request');
-  const data = await res.json().catch(() => ({}));
+  let res = await authedFetch(`/api/ai/${action}`, { method: 'POST', headers, body: JSON.stringify(body) }, opts, 'The AI request');
+  let data = await res.json().catch(() => ({}));
+  if (!res.ok && data.code === 'PUBLIC_AI_CONSENT_REQUIRED') {
+    const allowed = publicAiConsentHandler ? await publicAiConsentHandler(action) : false;
+    if (!allowed) throw new AiError('Cancelled. Add your free Gemini API key in Settings to run AI privately.', 'CANCELLED');
+    res = await authedFetch(`/api/ai/${action}`, { method: 'POST', headers: { ...headers, 'x-allow-public-ai': '1' }, body: JSON.stringify(body) }, opts, 'The AI request');
+    data = await res.json().catch(() => ({}));
+  }
   if (!res.ok) throw new AiError(data.error || (res.status === 504 ? 'The server timed out waiting for Google.' : `Request failed (${res.status}).`), data.code);
   return data.result as T;
 }

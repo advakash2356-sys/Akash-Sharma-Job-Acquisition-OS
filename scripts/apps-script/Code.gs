@@ -23,7 +23,7 @@ const SOURCE_OK = /^[a-z0-9_-]{0,40}$/;
 function secret_() { return PropertiesService.getScriptProperties().getProperty('SHARED_SECRET') || ''; }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function now_() { return Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm'); }
-function clean_(s, n) { s = String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n); return /^[=+\-@]/.test(s) ? "'" + s : s; } // blocks formula injection
+function clean_(s, n) { var raw = String(s == null ? '' : s); var risky = /^[=+\-@\t\r]/.test(raw); var out = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n); return (risky || /^[=+\-@\t\r]/.test(out)) ? "'" + out : out; } // blocks formula injection (=, +, -, @, \t, \r)
 function tab_(name, head) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(name);

@@ -1,7 +1,8 @@
 /** Agent Check: overseas recruitment fee vs the Emigration Rules cap. Warning signs only; never a finding that a named agent is a fraud. Akash Sync Agent. */
+export const STATUTORY_LAST_VERIFIED = '25 Dec 2026';
 export const CAP = 30_000, GST = 0.18, CAP_WITH_GST = Math.round(CAP * (1 + GST)); // 35,400
 export const SOURCES = [
-  { label: 'Emigration Rules, 1983, rule 25 (as substituted by the Emigration (Amendment) Rules, 2017, G.S.R. 1510(E), 14 Dec 2017)', href: 'https://indiacode.ecourtsindia.com/rules/04d98962/' },
+  { label: 'Emigration Rules, 1983, rule 25 (as substituted by the Emigration (Amendment) Rules, 2017, G.S.R. 1510(E), 14 Dec 2017) · Last verified: 25 Dec 2026', href: 'https://indiacode.ecourtsindia.com/rules/04d98962/' },
   { label: 'Embassy of India, Riyadh (MEA): advisory on overcharging by recruiting agents (Rs 30,000 + 18% GST)', href: 'https://www.eoiriyadh.gov.in/section/public-advisories/advisory-on-overcharging-by-agents-for-overseas-recruitment-offering-fake-overseas-jobs-and-illegal-recruitment/' },
   { label: 'MEA FAQ for intending emigrants: complain on eMigrate or call OWRC 1800 11 3090', href: 'https://fsi.mea.gov.in/issues-of-intending-emigrants.htm' },
   { label: 'eMigrate (MEA): open "List of active RA" to check an agent\'s registration', href: 'https://emigrate.gov.in/' },
