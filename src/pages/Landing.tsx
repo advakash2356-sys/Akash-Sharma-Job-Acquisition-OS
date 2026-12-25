@@ -1,6 +1,6 @@
 import EarlyAccessNote from '../components/EarlyAccessNote';
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, FileSearch, FileText, Gauge, Landmark, Lock, Mail, Route, ScanSearch, ShieldAlert, Sun, Moon, TrendingUp, Download } from 'lucide-react';
+import { ArrowUpRight, FileSearch, FileText, Gauge, Landmark, Lock, Mail, Menu, Route, ScanSearch, ShieldAlert, Sun, Moon, TrendingUp, Download, X } from 'lucide-react';
 
 import { COPYRIGHT, CREDIT, PROOF, SITE_URL } from '../lib/brand';
 import { GOODWILL_COPY } from '../config/app';
@@ -11,13 +11,40 @@ import { startLandingMotion } from '../lib/landingMotion';
 function ShareButton({ className }: { className: string }) {
   const [copied, setCopied] = useState(false);
   const url = `${SITE_URL}/?ref=share`;
+  const showToast = () => { setCopied(true); window.setTimeout(() => setCopied(false), 3000); };
+  const copyFallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = url;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch { /* ignore */ }
+    document.body.removeChild(ta);
+    showToast();
+  };
   const share = async () => {
     track('share');
     const data = { title: 'Job Acquisition OS — 100% Free for Job Seekers', text: 'Audit sketchy offer letters & service bonds, verify suspicious HR messages, find direct-company roles, and tailor your resume free.', url };
-    try { if (navigator.share) { await navigator.share(data); return; } } catch { return; }
-    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { prompt('Copy this link', url); }
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try { await navigator.share(data); return; } catch (err: any) { if (err?.name === 'AbortError') return; }
+    }
+    try {
+      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url); showToast(); return; }
+    } catch { /* fall through to textarea copy */ }
+    copyFallback();
   };
-  return <button onClick={share} className={className}>{copied ? 'Link copied' : 'Share with a friend'}</button>;
+  return (
+    <>
+      <button type="button" onClick={share} data-testid="share-friend-btn" className={className}>{copied ? 'Link copied' : 'Share with a friend'}</button>
+      {copied && (
+        <div role="status" aria-live="polite" data-testid="share-toast" className="fixed bottom-5 right-5 z-[60] rounded-full border border-border bg-card-solid px-4 py-2.5 text-sm font-medium text-foreground shadow-2xl">
+          Link copied
+        </div>
+      )}
+    </>
+  );
 }
 
 const STEPS = [
@@ -39,6 +66,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
   const [wide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px) and (prefers-reduced-motion: no-preference)').matches);
   const root = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { track('landing_view'); }, []);
 
   useEffect(() => {
@@ -53,20 +81,30 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
   }, []);
 
   const nav = (
-    <header className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
-      <nav className={`glass flex w-full max-w-3xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(0,0,0,0.5)]' : ''}`} aria-label="Primary">
-        <span className="display text-xl">Job Acquisition OS</span>
+    <header className="fixed inset-x-0 top-4 z-50 flex flex-col items-center px-4">
+      <nav className={`nav-pill-glass flex w-full max-w-3xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(0,0,0,0.45)]' : 'shadow-[0_4px_20px_-8px_rgba(0,0,0,0.25)]'}`} aria-label="Primary">
+        <span className="display text-xl whitespace-nowrap">Job Acquisition OS</span>
         <div className="hidden items-center gap-5 text-sm sm:flex">
-          <a href="#path" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">The path</a>
-          <a href="#tools" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">Toolkit</a>
-          <a href="#private" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">Privacy</a>
-          <a href="/employers" className="inline-flex min-h-11 min-w-11 items-center px-1 hover:text-primary">For Employers</a>
+          <a href="#path" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">The path</a>
+          <a href="#tools" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">Toolkit</a>
+          <a href="#private" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">Privacy</a>
+          <a href="/employers" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">For Employers</a>
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={toggleTheme} aria-label="Toggle theme" className="grid h-11 w-11 place-items-center rounded-full hover:bg-muted cursor-pointer">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
-          <button onClick={enter} className="min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Open workspace</button>
+          <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted cursor-pointer">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
+          <button type="button" onClick={enter} className="hidden min-h-11 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer sm:inline-flex sm:items-center">Open workspace</button>
+          <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} data-testid="landing-menu-btn" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted cursor-pointer sm:hidden">{menuOpen ? <X size={18} /> : <Menu size={18} />}</button>
         </div>
       </nav>
+      {menuOpen && (
+        <div data-testid="landing-mobile-drawer" className="nav-pill-glass mt-2 grid w-full max-w-3xl gap-1 rounded-3xl p-3 shadow-2xl sm:hidden" role="navigation" aria-label="Mobile navigation">
+          <a href="#path" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">The path</a>
+          <a href="#tools" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Toolkit</a>
+          <a href="#private" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Privacy</a>
+          <a href="/employers" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">For Employers</a>
+          <button type="button" onClick={() => { setMenuOpen(false); enter(); }} className="mt-1 flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Open workspace</button>
+        </div>
+      )}
     </header>
   );
 
@@ -84,7 +122,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         <div className="hero-copy relative z-30 flex min-h-[92svh] flex-col justify-end px-5 pb-14 pt-[110px] sm:px-10 sm:pb-16">
           <p className="hero-fade label mb-4 text-[#ffb089]" data-testid="hero-eyebrow">100% FREE FOR JOB SEEKERS · PRIVACY-FIRST</p>
           <h1 className="display max-w-[18ch] text-[clamp(2.5rem,min(8.5vw,7.5svh),7rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.6)] leading-[0.95]">
-            <span className="block overflow-hidden"><span className="hero-line block">No Bots. No Scams.</span></span>
+            <span className="block overflow-hidden"><span className="hero-line block">No Bots. No Scams.</span></span>{' '}
             <span className="block overflow-hidden"><span className="hero-line block italic text-[#ffb089]">Just Direct Hires.</span></span>
           </h1>
           <p className="hero-fade mt-5 max-w-2xl text-base text-white/85 sm:text-lg" data-testid="hero-subheadline">Audit sketchy offer letters &amp; service bonds, verify suspicious HR domains live, bypass Easy Apply black holes, and tailor your resume in 2 minutes.</p>
@@ -121,7 +159,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       </section>
 
       {/* MARQUEE */}
-      <section aria-hidden="true" className="overflow-hidden border-b border-border py-5">
+      <section aria-hidden="true" className="relative z-10 overflow-hidden border-b border-border py-5">
         <div className="marquee-track flex w-max gap-10 whitespace-nowrap">
           {Array.from({ length: 2 }).flatMap((_, k) => ['Verify', 'Audit', 'Find', 'Score', 'Tailor', 'Interview', 'Offer'].map((w) => (
             <span key={w + k} className="display flex items-center gap-10 text-5xl sm:text-7xl">{w}<span className="text-primary">✦</span></span>
@@ -130,8 +168,8 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       </section>
 
       {/* PINNED PATH */}
-      <div className="path-pin">
-      <section id="path" className="path-scene relative h-screen overflow-hidden bg-[#0d0b0a] text-[#f4ede2] grain">
+      <div id="path" className="path-pin relative z-20 scroll-mt-24">
+      <section className="path-scene relative min-h-[100svh] py-20 bg-[#0d0b0a] text-[#f4ede2] grain md:h-[100svh] md:overflow-hidden md:py-0">
         <img src="/ridges-path.webp" srcSet="/ridges-path-768.webp 768w, /ridges-path.webp 1280w" sizes="100vw" loading="lazy" decoding="async" width={1280} height={720} alt="Winding path across mountain ridges representing the six stages from job search to signed offer" className="path-bg absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b0a]/95 via-[#0d0b0a]/80 to-[#0d0b0a]/55" />
         <div className="relative z-10 mx-auto flex h-full max-w-6xl items-center px-5 sm:px-10">
@@ -160,7 +198,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       </div>
 
       {/* BENTO */}
-      <section id="tools" className="mx-auto max-w-6xl px-5 py-24 sm:px-10">
+      <section id="tools" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-24 sm:px-10">
         <p className="label reveal mb-3 text-primary">The toolkit</p>
         <h2 className="display reveal mb-10 max-w-3xl text-[clamp(2.4rem,6vw,5rem)] leading-[0.95]">Everything between "applied" and "accepted".</h2>
         <div className="grid auto-rows-[220px] gap-4 md:grid-cols-6">
@@ -183,7 +221,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
       </section>
 
       {/* PRIVATE + CTA (no duplicated desk-offer.webp) */}
-      <section id="private" className="relative overflow-hidden bg-gradient-to-b from-[#17110d] via-[#0d0b0a] to-[#0d0b0a] px-5 py-28 text-[#f4ede2] sm:px-10 grain">
+      <section id="private" className="relative scroll-mt-24 overflow-hidden bg-gradient-to-b from-[#17110d] via-[#0d0b0a] to-[#0d0b0a] px-5 py-28 text-[#f4ede2] sm:px-10 grain">
         <div className="relative mx-auto max-w-5xl text-center">
           <Lock className="reveal mx-auto mb-5 text-[#ff6a2b]" />
           <h2 className="display reveal text-[clamp(2.6rem,8vw,7rem)] leading-[0.92]">Your resume lives in <span className="italic text-[#ff6a2b]">your browser.</span></h2>

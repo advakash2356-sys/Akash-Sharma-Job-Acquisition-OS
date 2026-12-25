@@ -33,7 +33,7 @@ export async function postingsHandler(req: any, res: any) {
   try {
     if (extraQuery(req.url)) throw new ApiError(400, "This endpoint takes no query parameters.", "BAD_QUERY");
     checkOrigin(req.headers); postingsLimit(clientIp(req.headers, req.socket?.remoteAddress));
-    res.setHeader("Cache-Control", "private, no-store"); // no CDN cache: every request passes the firewall limit; upstream is still cached 30 min in govPostings()
+    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600");
     res.status(200).json(await govPostings());
   } catch (e: any) { res.setHeader("Cache-Control", "no-store"); res.status(e instanceof ApiError ? e.status : 502).json({ error: e.message || "Failed" }); }
 }

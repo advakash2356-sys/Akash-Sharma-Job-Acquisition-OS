@@ -1,7 +1,7 @@
 /**
  * Landing-page motion without GSAP (GSAP's "no charge" licence is not MIT/Apache/BSD/ISC/CC0). Own code, MIT-compatible:
  * Web Animations API for the intro, requestAnimationFrame for scroll-linked effects, CSS position:sticky for the pinned scene,
- * IntersectionObserver for reveals. Lenis (MIT) still provides the smooth scrolling. Same look as before. Akash Sync Agent.
+ * IntersectionObserver for reveals. Lenis (MIT) still provides the smooth scrolling. Akash Sync Agent.
  */
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const out = (t: number, p = 2) => 1 - Math.pow(1 - clamp(t), p);
@@ -12,26 +12,32 @@ export function startLandingMotion(root: HTMLElement, steps: number): () => void
   const cleanups: (() => void)[] = []; let alive = true;
   root.classList.add('motion-on');
 
-  // Intro (WAAPI): headline lines slide up (power4.out, stagger .12), small items rise 12px (no opacity change, keeps LCP text visible).
+  // Frame-0 Hero H1: never hide H1 with opacity:0 or entrance delay; gentle 10px rise keeps LCP visible on frame 0.
   const e4 = 'cubic-bezier(0.165, 0.84, 0.44, 1)';
-  q('.hero-line').forEach((el, i) => el.animate([{ transform: 'translateY(110%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 1100, delay: 150 + i * 120, easing: e4, fill: 'backwards' }));
-  q('.hero-fade').forEach((el, i) => el.animate([{ transform: 'translateY(12px)' }, { transform: 'translateY(0)' }], { duration: 500, delay: i * 50, easing: 'ease-out', fill: 'backwards' }));
+  q('.hero-line').forEach((el) => el.animate([{ transform: 'translateY(10px)' }, { transform: 'translateY(0)' }], { duration: 480, delay: 0, easing: e4, fill: 'none' }));
+  q('.hero-fade').forEach((el, i) => el.animate([{ transform: 'translateY(10px)' }, { transform: 'translateY(0)' }], { duration: 420, delay: i * 40, easing: 'ease-out', fill: 'none' }));
 
   // Reveals: hidden state is added only now (so no-JS and reduced-motion users see everything), then shown when 88% down the viewport.
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { (e.target as HTMLElement).classList.add('rv-in'); io.unobserve(e.target); } }, { rootMargin: '0px 0px -12% 0px' });
   q('.reveal').forEach((el) => { if (el.getBoundingClientRect().top > innerHeight * 0.88) { el.classList.add('rv-hidden'); io.observe(el); } });
   cleanups.push(() => io.disconnect());
 
-  // Scroll-linked effects.
+  // Scroll-linked effects (sticky path pin runs on desktop >= 768px only so mobile never clips heading/steps).
   const heroSec = q('.hero')[0], media = q('.hero-media')[0], copy = q('.hero-copy')[0], scene = q('.path-scene')[0], pin = q('.path-pin')[0];
   const bg = q('.path-bg')[0], line = q('.path-line')[0], stepEls = Array.from({ length: steps }, (_, i) => q('.path-step-' + i)[0]);
   const frame = () => {
     if (heroSec) { const r = heroSec.getBoundingClientRect(); const p = clamp(-r.top / Math.max(1, r.height));
       if (media) media.style.transform = 'translate3d(0,' + (8 * p).toFixed(3) + '%,0) scale(' + (1 + 0.18 * p).toFixed(4) + ')';
       if (copy) { const c = clamp((p - 0.3) / 0.7); copy.style.opacity = String(1 - c); copy.style.transform = 'translate3d(0,' + (-80 * c).toFixed(1) + 'px,0)'; } }
-    if (pin && scene && bg && line) { const r = pin.getBoundingClientRect(); const span = Math.max(1, r.height - innerHeight); const p = clamp(-r.top / span); const t = p * steps;
+    const desktop = innerWidth >= 768;
+    if (desktop && pin && scene && bg && line) { const r = pin.getBoundingClientRect(); const span = Math.max(1, r.height - innerHeight); const p = clamp(-r.top / span); const t = p * steps;
       bg.style.transform = 'scale(' + lerp(1.15, 1, out(p)).toFixed(4) + ')'; line.style.transform = 'scaleY(' + p.toFixed(4) + ')';
-      stepEls.forEach((el, i) => { if (!el) return; const a = out((t - i) / 0.6); let op = lerp(0.74, 1, a); if (i < steps - 1) op = lerp(op, 0.78, out((t - (i + 0.9)) / 0.4)); el.style.opacity = op.toFixed(3); el.style.transform = 'translate3d(' + lerp(30, 0, a).toFixed(2) + 'px,0,0)'; }); }
+      stepEls.forEach((el, i) => { if (!el) return; const a = out((t - i) / 0.6); let op = lerp(0.74, 1, a); if (i < steps - 1) op = lerp(op, 0.78, out((t - (i + 0.9)) / 0.4)); el.style.opacity = op.toFixed(3); el.style.transform = 'translate3d(' + lerp(30, 0, a).toFixed(2) + 'px,0,0)'; });
+    } else if (!desktop) {
+      if (bg) bg.style.transform = '';
+      if (line) line.style.transform = 'scaleY(1)';
+      stepEls.forEach((el) => { if (!el) return; el.style.opacity = '1'; el.style.transform = ''; });
+    }
   };
   let queued = false; const onScroll = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (alive) frame(); }); };
   addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); cleanups.push(() => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); });
