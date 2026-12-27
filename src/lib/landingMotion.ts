@@ -17,15 +17,29 @@ export function startLandingMotion(root: HTMLElement, steps: number): () => void
   q('.hero-line').forEach((el) => el.animate([{ transform: 'translateY(10px)' }, { transform: 'translateY(0)' }], { duration: 480, delay: 0, easing: e4, fill: 'none' }));
   q('.hero-fade').forEach((el, i) => el.animate([{ transform: 'translateY(10px)' }, { transform: 'translateY(0)' }], { duration: 420, delay: i * 40, easing: 'ease-out', fill: 'none' }));
 
-  // Reveals: hidden state is added only now (so no-JS and reduced-motion users see everything), then shown when 88% down the viewport.
-  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { (e.target as HTMLElement).classList.add('rv-in'); io.unobserve(e.target); } }, { rootMargin: '0px 0px -12% 0px' });
-  q('.reveal').forEach((el) => { if (el.getBoundingClientRect().top > innerHeight * 0.88) { el.classList.add('rv-hidden'); io.observe(el); } });
-  cleanups.push(() => io.disconnect());
+  // Reveals: hidden state is added only now (so no-JS and reduced-motion users see everything), then shown when entering viewport.
+  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { (e.target as HTMLElement).classList.add('rv-in'); io.unobserve(e.target); } }, { rootMargin: '0px 0px -8% 0px' });
+  const revealVisible = () => {
+    const hashId = location.hash ? location.hash.slice(1) : '';
+    const hashEl = hashId ? document.getElementById(hashId) : null;
+    q('.rv-hidden:not(.rv-in)').forEach((el) => {
+      const top = el.getBoundingClientRect().top;
+      if (top <= innerHeight * 1.05 || (hashEl && (hashEl === el || hashEl.contains(el)))) {
+        el.classList.add('rv-in');
+        io.unobserve(el);
+      }
+    });
+  };
+  q('.reveal').forEach((el) => { if (el.getBoundingClientRect().top > innerHeight * 0.92) { el.classList.add('rv-hidden'); io.observe(el); } });
+  const onHash = () => { revealVisible(); requestAnimationFrame(revealVisible); };
+  addEventListener('hashchange', onHash);
+  cleanups.push(() => { io.disconnect(); removeEventListener('hashchange', onHash); });
 
   // Scroll-linked effects (sticky path pin runs on desktop >= 768px only so mobile never clips heading/steps).
   const heroSec = q('.hero')[0], media = q('.hero-media')[0], copy = q('.hero-copy')[0], scene = q('.path-scene')[0], pin = q('.path-pin')[0];
   const bg = q('.path-bg')[0], line = q('.path-line')[0], stepEls = Array.from({ length: steps }, (_, i) => q('.path-step-' + i)[0]);
   const frame = () => {
+    revealVisible();
     const desktop = innerWidth >= 768;
     if (desktop && heroSec) { const r = heroSec.getBoundingClientRect(); const p = clamp(-r.top / Math.max(1, r.height));
       if (media) media.style.transform = 'translate3d(0,' + (8 * p).toFixed(3) + '%,0) scale(' + (1 + 0.18 * p).toFixed(4) + ')';

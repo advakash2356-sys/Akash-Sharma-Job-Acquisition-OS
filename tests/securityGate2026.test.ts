@@ -364,7 +364,7 @@ test('QA Fix L11: Established domains (>=365d, e.g. tcs.co.in) without MX/DMARC 
 test('QA Fix M3: Offer Shield non-compete clause links to live indiacode.gov.in Contract Act page', () => {
   const clauses = scanOffer('You shall not join any competitor for 12 months after leaving the company.');
   const nc = clauses.find((c) => c.kind === 'Non-compete');
-  assert.ok(nc && nc.why.includes('https://indiacode.gov.in/items/bed694e8-33e7-4d81-94f8-fb894b85f111'));
+  assert.ok(nc && nc.statuteUrl === 'https://indiacode.gov.in/items/bed694e8-33e7-4d81-94f8-fb894b85f111' && nc.statuteLabel === 'View Section 27 on India Code ↗' && !nc.why.includes('https://indiacode.gov.in'));
 });
 
 test('QA Fix H1: requireUser accepts verified Google OAuth access token and rejects invalid/wrong-aud/unverified tokens with 401', async () => {

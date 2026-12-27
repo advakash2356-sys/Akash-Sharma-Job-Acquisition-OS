@@ -16,7 +16,7 @@ test('P0.1: Offer Shield getHighRiskClauses matches rendered red/amber items and
   const highRisk = getHighRiskClauses(clauses);
   assert.equal(highRisk.length, 5);
   assert.ok(highRisk.every((c) => c.risk === 'red' || c.risk === 'amber'));
-  assert.equal(TAX_YEAR, 'FY 2026-27 (new regime)');
+  assert.equal(TAX_YEAR, 'FY 2026-27 / Tax Year 2026-27 (new regime)');
   assert.ok(STATUTORY_LAST_VERIFIED.length > 0);
   assert.equal(incomeTax(1_200_000), 0, 's.87A rebate makes taxable income up to 12L nil tax');
   assert.ok(incomeTax(1_600_000) > 0, 'income above 12L is taxed');

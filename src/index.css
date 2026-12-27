@@ -152,3 +152,16 @@ code, pre, .font-mono { font-feature-settings: "zero" 1; }
   .rv-hidden.media-reveal { clip-path: none; transform: none; opacity: 1; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+/* Pre-hydration static hero shell (index.html #root, 100% CSP-safe with zero inline styles) */
+.boot-hero { min-height: 92svh; display: flex; align-items: flex-end; background: #0d0b0a; color: #f4ede2; padding: 110px 20px 64px; }
+.boot-hero-inner { max-width: 720px; }
+.boot-eyebrow { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 500; color: #ffb089; margin: 0 0 16px; }
+.boot-h1 { font-family: var(--font-serif); font-size: clamp(2.5rem, 8vw, 5.5rem); line-height: 0.96; letter-spacing: -0.02em; font-weight: 400; margin: 0; }
+.boot-accent { font-style: italic; color: #ffb089; }
+.boot-sub { margin: 20px 0 0; font-size: 1rem; line-height: 1.55; color: rgba(244, 237, 226, 0.85); max-width: 58ch; }
+.boot-cta { display: inline-flex; align-items: center; min-height: 44px; margin-top: 24px; padding: 10px 24px; border-radius: 9999px; background: #ff6a2b; color: #1a0c05; font-weight: 500; text-decoration: none; }
+
+/* CSP-safe body scroll lock for mobile drawer + anchor clearance under fixed header */
+.body-scroll-lock { overflow: hidden; }
+section[id], #path, #tools, #private, #faq { scroll-margin-top: 88px; }

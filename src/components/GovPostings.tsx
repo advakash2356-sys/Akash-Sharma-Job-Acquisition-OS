@@ -115,18 +115,12 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
             {rText.trim().length >= 50 && facts.degrees.length > 0 && <p className="text-muted-foreground"><b>{facts.degrees.join(', ')}</b> → {facts.cadres.slice(0, 5).join(', ')}</p>}</div>}
         {useRm && <p className="text-muted-foreground">Ranked by resume fit: cadre and degree fit first, then skill overlap, age limit and your state. Every card says why.</p>}
       </div>
-      <div className="rounded-lg border border-border bg-muted/50 p-3 text-sm" data-testid="gov-declaration" role="note"><b>Before you use this list</b>
-        <ul className="ml-5 mt-1 list-disc">
-          <li><b>Scraped from public sources, not an official government website.</b> We are not affiliated with or endorsed by the Government of India, any State Government, UPSC, SSC or any PSU. Pay estimates and eligibility hints are for convenience only. These postings are automatically collected (scraped and aggregated) from public government notices and aggregator feeds. Job Acquisition OS does not collect your personal data for this feed.</li>
-          <li><b>Applying takes time; patience is normal.</b> Expect one-time registration, photo and signature size limits, and multi-stage exams over several months. Check the crucial date for age, and apply at least 48 hours before the deadline to avoid server rush.</li>
-          <li>To protect the service we limit how often the feed can be requested and keep a copy for about 30 minutes, so a new notice can take a while to appear. Heavy automated misuse could still add hosting costs for us.</li>
-          <li><b>Always verify on the official notice before applying.</b> Dates, pay and eligibility can change. Not legal advice.</li>
-        </ul>
-        <label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={!!ack} onChange={(e) => setAck(e.target.checked ? new Date().toISOString() : '')} data-testid="gov-ack" /> <span>I have read this (optional; saved only in this browser{ack ? `, ${new Date(ack).toLocaleString('en-IN')}` : ''}). You can browse the postings either way.</span></label>
-        <p className="mt-1 text-xs text-muted-foreground">Akash Sync Agent</p></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-full border border-border bg-muted/50 px-3.5 py-2 text-xs text-muted-foreground" data-testid="gov-independent-pill" role="note">
+        <span>Independent tool by Akash Sync Agent · Not affiliated with any government body · Verify on official portals</span>
+      </div>
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="min-w-0 sm:col-span-2"><Label htmlFor="gpq">Search title, organisation or place</Label><Input id="gpq" value={f.q} placeholder="e.g. clerk, court, engineer, Kerala" onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
-        <div className="min-w-0"><Label htmlFor="gps">State</Label><Select id="gps" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">All states</option>{states.map((s) => { const c = stateCounts.get(s) || 0; return <option key={s} value={s}>{s} ({c})</option>; })}</Select></div>
+        <div className="min-w-0"><Label htmlFor="gps">Job location (state)</Label><Select id="gps" aria-label="Job location (state)" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">All states</option>{states.map((s) => { const c = stateCounts.get(s) || 0; return <option key={s} value={s}>{s} ({c})</option>; })}</Select></div>
         <div className="flex flex-col justify-end gap-1 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.lesser} onChange={(e) => setF({ ...f, lesser: e.target.checked })} data-testid="gp-lesser" /> Lesser-known only</label>
           <label className="flex items-center gap-2"><input type="checkbox" data-testid="gp-official" checked={f.official} onChange={(e) => setF({ ...f, official: e.target.checked })} /> Official link only</label>
@@ -210,7 +204,24 @@ export function GovPostings({ homeState, profile, keywords = [], resumeText = ''
             <span className="text-xs text-muted-foreground">via {p.source} · last verified {fmt(p.verifiedAt)}</span></div>
         </li>); })}</ul>
       {feed?.unverified && <UnverifiedList items={feed.unverified} />}
-      {feed && !list.length && <p className="text-sm text-muted-foreground" data-testid="gp-empty"><b>No open government posts match your profile and filters right now.</b> We never make up posts, so this list stays empty until an official notice is open. Government bodies release notices in waves (often on Fridays and Saturdays with Employment News). Try clearing your keyword filter, turning off "Lesser-known only", or checking your category's age relaxation.</p>}
+      {feed && !list.length && (
+        <div className="grid gap-3 rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground" data-testid="gp-empty">
+          <p><b>No open government posts match your profile and filters right now.</b> We never make up posts, so this list stays empty until an official notice is open. Government bodies release notices in waves (often on Fridays and Saturdays with Employment News).</p>
+          <div className="flex flex-wrap gap-2">
+            {f.state && <Button size="sm" data-testid="gp-search-all-states" onClick={() => setF({ ...f, state: '' })}>Search all states</Button>}
+            {(f.q || f.lesser || f.official || f.soon) && <Button size="sm" variant="outline" data-testid="gp-reset-filters" onClick={() => setF({ ...f, q: '', state: '', lesser: false, official: false, soon: false })}>Clear search filters</Button>}
+          </div>
+        </div>
+      )}
+      <details className="rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground" data-testid="gov-declaration">
+        <summary className="cursor-pointer font-medium text-foreground">Data source &amp; verification note (independent directory)</summary>
+        <ul className="ml-5 mt-2 list-disc grid gap-1">
+          <li><b>Aggregated from public sources, not an official government website.</b> Not affiliated with or endorsed by the Government of India, any State Government, UPSC, SSC or any PSU. No personal data is collected for this feed.</li>
+          <li><b>Always verify on the official notice before applying.</b> Dates, pay, age crucial dates and eligibility can change. Apply at least 48 hours before deadlines to avoid portal rush. Not legal advice.</li>
+          <li>Feed copies are cached for about 30 minutes to protect server limits.</li>
+        </ul>
+        <label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={!!ack} onChange={(e) => setAck(e.target.checked ? new Date().toISOString() : '')} data-testid="gov-ack" /> <span>I have read this (optional; saved only in this browser{ack ? `, ${new Date(ack).toLocaleString('en-IN')}` : ''}).</span></label>
+      </details>
     </Card>
   );
 }

@@ -2,6 +2,8 @@
  *  The OCR engine and English language data are served from this site (/ocr/). Nothing is fetched from third parties; your document never leaves the device. */
 import { ParseError, parseResumeFile } from './resumeParser';
 
+export const LOCKED_PDF_RECOVERY = "Can't read a locked or blurry PDF? Paste the salary table or clause text directly below.";
+
 async function ocr(images: (HTMLCanvasElement | File)[], onProgress?: (p: string) => void): Promise<string> {
   const { createWorker } = await import('tesseract.js');
   onProgress?.('Loading the text reader (first time about 7 MB)…');
@@ -39,10 +41,22 @@ export function validateOfferFile(file: { name: string; size: number; type?: str
 export const OFFER_ACCEPT = '.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/pdf';
 export async function readOfferFile(file: File, onProgress?: (p: string) => void): Promise<string> {
   validateOfferFile(file);
-  if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name)) return ocr([file], onProgress);
+  if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name)) {
+    try { return await ocr([file], onProgress); }
+    catch { throw new Error('Could not read text from this image. ' + LOCKED_PDF_RECOVERY); }
+  }
+  onProgress?.('Reading document…');
   try { return await parseResumeFile(file); }
-  catch (e) {
-    if (e instanceof ParseError && /scan|image|selectable/i.test(e.message) && /\.pdf$/i.test(file.name)) { onProgress?.('This PDF is a scan. Reading it with OCR…'); return ocr(await pdfPagesToCanvas(file), onProgress); }
-    throw e;
+  catch (e: any) {
+    const msg = String(e?.message || '');
+    if (/password|encrypt|locked/i.test(msg)) {
+      throw new Error('This PDF appears to be password-protected. ' + LOCKED_PDF_RECOVERY);
+    }
+    if (e instanceof ParseError && /scan|image|selectable/i.test(msg) && /\.pdf$/i.test(file.name)) {
+      onProgress?.('This PDF is a scan. Reading it with OCR…');
+      try { return await ocr(await pdfPagesToCanvas(file), onProgress); }
+      catch { throw new Error('Could not OCR this PDF. ' + LOCKED_PDF_RECOVERY); }
+    }
+    throw new Error(msg ? msg + ' ' + LOCKED_PDF_RECOVERY : LOCKED_PDF_RECOVERY);
   }
 }

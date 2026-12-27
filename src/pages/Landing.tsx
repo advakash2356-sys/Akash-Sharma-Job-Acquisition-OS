@@ -67,6 +67,18 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
   const root = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const closeMenu = (returnFocus = false) => {
+    setMenuOpen(false);
+    if (returnFocus) requestAnimationFrame(() => menuBtnRef.current?.focus());
+  };
+  useEffect(() => {
+    if (!menuOpen) { document.body.classList.remove('body-scroll-lock'); return; }
+    document.body.classList.add('body-scroll-lock');
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu(true); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.classList.remove('body-scroll-lock'); window.removeEventListener('keydown', onKey); };
+  }, [menuOpen]);
   useEffect(() => { track('landing_view'); }, []);
 
   useEffect(() => {
@@ -82,7 +94,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
 
   const nav = (
     <header className="fixed inset-x-0 top-4 z-50 flex flex-col items-center px-4">
-      <nav className={`nav-pill-glass flex w-full max-w-3xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(28,22,18,0.38)]' : 'shadow-[0_4px_20px_-8px_rgba(28,22,18,0.22)]'}`} aria-label="Primary">
+      <nav className={`nav-pill-glass relative z-50 flex w-full max-w-3xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(28,22,18,0.38)]' : 'shadow-[0_4px_20px_-8px_rgba(28,22,18,0.22)]'}`} aria-label="Primary">
         <span className="display text-xl whitespace-nowrap">Job Acquisition OS</span>
         <div className="hidden items-center gap-5 text-sm sm:flex">
           <a href="#path" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">The path</a>
@@ -93,17 +105,20 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         <div className="flex items-center gap-1">
           <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted cursor-pointer">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
           <button type="button" onClick={enter} className="hidden min-h-11 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer sm:inline-flex sm:items-center">Open workspace</button>
-          <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} data-testid="landing-menu-btn" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted cursor-pointer sm:hidden">{menuOpen ? <X size={18} /> : <Menu size={18} />}</button>
+          <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} data-testid="landing-menu-btn" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted cursor-pointer sm:hidden">{menuOpen ? <X size={18} /> : <Menu size={18} />}</button>
         </div>
       </nav>
       {menuOpen && (
-        <div data-testid="landing-mobile-drawer" className="drawer-in nav-pill-glass mt-2 grid w-full max-w-3xl gap-1 rounded-3xl p-3 shadow-[0_16px_40px_-12px_rgba(28,22,18,0.34)] sm:hidden" role="navigation" aria-label="Mobile navigation">
-          <a href="#path" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">The path</a>
-          <a href="#tools" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Toolkit</a>
-          <a href="#private" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Privacy</a>
-          <a href="/employers" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">For Employers</a>
-          <button type="button" onClick={() => { setMenuOpen(false); enter(); }} className="mt-1 flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Open workspace</button>
-        </div>
+        <>
+          <div data-testid="landing-mobile-scrim" onClick={() => closeMenu(true)} aria-hidden="true" className="fixed inset-0 z-40 bg-[#0d0b0a]/85 backdrop-blur-md sm:hidden" />
+          <div data-testid="landing-mobile-drawer" className="drawer-in relative z-50 mt-2 grid w-full max-w-3xl gap-1 rounded-3xl border border-border bg-card-solid p-3 shadow-[0_20px_50px_-12px_rgba(28,22,18,0.55)] sm:hidden" role="navigation" aria-label="Mobile navigation">
+            <a href="#path" onClick={() => closeMenu(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">The path</a>
+            <a href="#tools" onClick={() => closeMenu(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Toolkit</a>
+            <a href="#private" onClick={() => closeMenu(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Privacy</a>
+            <a href="/employers" onClick={() => closeMenu(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">For Employers</a>
+            <button type="button" onClick={() => { closeMenu(false); enter(); }} className="mt-1 flex min-h-12 items-center justify-center whitespace-nowrap rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Open workspace</button>
+          </div>
+        </>
       )}
     </header>
   );
