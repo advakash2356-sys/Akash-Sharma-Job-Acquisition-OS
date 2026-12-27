@@ -41,8 +41,8 @@ export const MONETIZATION = {
       enabled: true,
       label: 'Get Tailored Negotiation Script / 15-Min Review (₹299)',
       priceInr: 299,
-      url: (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_OFFER_SHIELD_299_URL) || '', // Configure Razorpay / booking checkout URL via VITE_OFFER_SHIELD_299_URL
-      comingSoonNote: 'Direct checkout link configurable in src/config/monetization.ts (VITE_OFFER_SHIELD_299_URL) — request early access via Feedback.',
+      url: (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_OFFER_SHIELD_299_URL || '' : ''), // Optional checkout URL via env
+      comingSoonNote: "Early-access waitlist — leave your request via Feedback and we'll notify you as soon as direct checkout opens.",
     } satisfies OfferActionConfig,
     careerCoachReferral: {
       enabled: true,

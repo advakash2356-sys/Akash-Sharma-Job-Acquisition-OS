@@ -155,7 +155,7 @@ export default function DocsPanel({ job: job0 }: { job: Job }) {
           <Button size="sm" variant="outline" onClick={() => { letterPdf(job.coverLetter!, `Re: ${reSubject}`, base('cover-letter')); markDl(); }}><Download size={14} /> PDF</Button>
           <Button size="sm" variant="outline" onClick={async () => { await letterDocx(job.coverLetter!, `Re: ${reSubject}`, base('cover-letter')); markDl(); }}><Download size={14} /> DOCX</Button>
         </>,
-        <div className="rounded-xl border border-border bg-white p-5 text-sm leading-relaxed text-black"><p className="mb-3 text-xs font-semibold text-neutral-600">Re: {reSubject}</p><p className="whitespace-pre-wrap">{job.coverLetter}</p></div>, job.coverLetter || '')}
+        <div className="rounded-xl border border-border bg-white p-5 text-sm leading-relaxed text-black"><p className="mb-3 text-xs font-semibold text-[#5b5249]">Re: {reSubject}</p><p className="whitespace-pre-wrap">{job.coverLetter}</p></div>, job.coverLetter || '')}
       {row('outreach', <Send size={18} className="text-primary" />,
         <>
           <a href={gmailComposeUrl({ subject: job.outreach?.emailSubject || '', body: job.outreach?.emailBody || '' })} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-full border border-border px-3 text-sm hover:bg-muted"><Mail size={14} /> Gmail draft</a>

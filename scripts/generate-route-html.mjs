@@ -20,6 +20,9 @@ const ROUTES = {
   about: ['About Job Acquisition OS · Made by Akash Sync Agent', 'Who made Job Acquisition OS, the licence in plain words, and the open-source parts it is built with.'],
   terms: ['Terms of use · Job Acquisition OS', 'Plain-language terms for Job Acquisition OS: provided as is, Google Gemini API terms apply, 18+, verify every job and AI draft.'],
   employers: ['For Employers · Verified Direct-Hire Talent Pool · Job Acquisition OS', 'Reach opted-in, scam-filtered candidates via double-opt-in introductions. Built privacy-first by Akash Sync Agent.'],
+  'voice-practice': ['Voice interview practice (beta) · Job Acquisition OS', 'Free voice & timed text interview practice in your browser: hear questions, answer aloud or in text, get content and delivery scores. Saved only in your browser.'],
+  'remote-kit': ['Remote-Ready India kit: LUT, FIRA, 44ADA, export invoice · Job Acquisition OS', 'Free checklist and estimates for Indians paid by foreign clients: LUT, FIRA, section 44ADA and an export invoice PDF. Not CA advice.'],
+  'h1b-sprint': ['H-1B 60-day sprint: grace period countdown and checklist · Job Acquisition OS', 'Free countdown for the H-1B up to 60-day grace period from both possible end dates, a day-by-day checklist with official USCIS links, and an employer filter for public DOL LCA data. Information only.'],
 };
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

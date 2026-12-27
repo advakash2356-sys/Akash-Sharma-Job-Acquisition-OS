@@ -43,7 +43,7 @@ export default function H1bSprint() {
         <p className="text-sm text-muted-foreground">Download the LCA disclosure file from the <a className="text-primary underline" href={SOURCES[6].href} target="_blank" rel="noreferrer">US Department of Labor</a>, save it as CSV, and open it here. It is read in your browser; only employer, job, place, status and wage columns are used. No personal contact columns are read.</p>
         <div className="flex flex-wrap gap-2"><label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-4 text-sm"><Upload size={15} /> Open DOL CSV<input type="file" accept=".csv,text/csv" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; if (f) load(await f.text(), f.name); }} /></label>
           <Button variant="ghost" onClick={() => load(SAMPLE_CSV, 'Sample data (made up)')}>Try sample data (made up)</Button></div>
-        {err && <p className="text-sm text-red-700">{err}</p>}
+        {err && <p className="text-sm text-danger">{err}</p>}
         {rows.length > 0 && <>
           <p className="text-xs text-muted-foreground" data-testid="h1b-src">{src}: {rows.length.toLocaleString()} filings loaded.</p>
           <div className="grid gap-3 sm:grid-cols-4">

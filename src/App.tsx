@@ -192,15 +192,30 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
     return () => { window.removeEventListener('hashchange', f); window.removeEventListener('popstate', f); };
   }, []);
 
+  const withTransition = (fn: () => void) => {
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    if (typeof doc.startViewTransition === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      try { doc.startViewTransition(fn); return; } catch { /* fallback */ }
+    }
+    fn();
+  };
   const enter = () => {
     track('start_setup');
     const target: PageId = (profile.resumeText || '').trim().length < 50 ? 'setup' : 'overview';
-    setPage(target);
-    setInApp(true);
-    try { history.pushState(null, '', `/app/${target}`); } catch { location.hash = `#/app/${target}`; }
-    window.scrollTo(0, 0);
+    withTransition(() => {
+      setPage(target);
+      setInApp(true);
+      try { history.pushState(null, '', `/app/${target}`); } catch { location.hash = `#/app/${target}`; }
+      window.scrollTo(0, 0);
+    });
   };
-  const leave = () => { try { history.pushState(null, '', '/'); } catch { location.hash = ''; } setInApp(false); window.scrollTo(0, 0); };
+  const leave = () => {
+    withTransition(() => {
+      try { history.pushState(null, '', '/'); } catch { location.hash = ''; }
+      setInApp(false);
+      window.scrollTo(0, 0);
+    });
+  };
   const [dark, setDark] = useState(() => {
     const s = localStorage.getItem('jaos_theme');
     return s ? s === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -213,18 +228,20 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
 
   const toggleTheme = () => setDark((d) => !d);
   const go = (p: PageId, jobId?: string) => {
-    if (jobId) setSelectedJobId(jobId);
-    setPage(p);
-    setInApp(true);
-    try {
-      const q = p === 'notfound' ? 'overview' : p;
-      const cleanPath = isPublic(q)
-        ? `/${q}`
-        : `/app/${q}${q === 'job' && (jobId || selectedJobId) ? `/${encodeURIComponent(jobId || selectedJobId)}` : ''}`;
-      (p === 'job' ? history.pushState.bind(history) : history.replaceState.bind(history))(null, '', cleanPath);
-    } catch { /* ignore */ }
-    setMenu(false);
-    window.scrollTo(0, 0);
+    withTransition(() => {
+      if (jobId) setSelectedJobId(jobId);
+      setPage(p);
+      setInApp(true);
+      try {
+        const q = p === 'notfound' ? 'overview' : p;
+        const cleanPath = isPublic(q)
+          ? `/${q}`
+          : `/app/${q}${q === 'job' && (jobId || selectedJobId) ? `/${encodeURIComponent(jobId || selectedJobId)}` : ''}`;
+        (p === 'job' ? history.pushState.bind(history) : history.replaceState.bind(history))(null, '', cleanPath);
+      } catch { /* ignore */ }
+      setMenu(false);
+      window.scrollTo(0, 0);
+    });
   };
   useEffect(() => { if (!inApp) setMeta('landing', '/'); else if (isPublic(page)) setMeta(page, `/${page}`); else setMeta('app', `/app/${page}`); }, [inApp, page]);
   const hasResume = profile.resumeText.trim().length >= 50;
@@ -360,7 +377,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
         {menu && (
           <div className="fixed inset-0 z-40 lg:hidden" onKeyDown={(e) => e.key === 'Escape' && setMenu(false)}>
             <div className="absolute inset-0 bg-black/50" onClick={() => setMenu(false)} />
-            <div role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-y-0 left-0 w-72 bg-card-solid shadow-2xl">
+            <div role="dialog" aria-modal="true" aria-label="Menu" className="panel-in absolute inset-y-0 left-0 w-72 bg-card-solid shadow-[0_16px_44px_-12px_rgba(28,22,18,0.4)]">
               <button onClick={() => setMenu(false)} aria-label="Close menu" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-lg hover:bg-muted cursor-pointer"><X size={18} /></button>
               {sidebar}
             </div>
@@ -369,7 +386,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
 
         <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8 lg:py-12">
           {!isPublic(page) && page !== 'notfound' && <Suspense fallback={null}><FlowStepper /></Suspense>}
-          <div key={page} className="stagger min-h-[110svh]">
+          <div key={page} className="route-enter stagger min-h-[110svh]">
             <ErrorBoundary key={page}>
               <Suspense fallback={<PageSkeleton />}>
                 {import.meta.env.DEV && location.hash === '#/app/notfound?crash' ? <Crash /> : <Page />}

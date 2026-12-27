@@ -19,18 +19,18 @@ export default function ConsentBanner() {
       role="region"
       aria-label="Cookie and privacy preference"
       data-testid="consent-banner"
-      className="fixed inset-x-2 bottom-2 z-50 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card-solid/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur sm:flex-nowrap sm:gap-3 sm:text-sm"
+      className="fixed inset-x-2 bottom-2 z-50 mx-auto flex max-w-2xl flex-col gap-2 rounded-2xl border border-border bg-card-solid/95 px-3 py-2 text-xs shadow-[0_10px_32px_-12px_rgba(28,22,18,0.34)] backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-2.5 sm:text-sm"
     >
-      <p className="min-w-0 flex-1 text-foreground">
-        We run public tools with zero server PII and block analytics until you opt in.{' '}
-        <a href="/privacy" className="text-primary underline">Privacy details</a>
+      <p className="min-w-0 flex-1 leading-snug text-foreground">
+        Zero server PII on public tools; analytics stay off until opt-in.{' '}
+        <a href="/privacy" className="whitespace-nowrap text-primary underline">Privacy</a>
       </p>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
         <button
           type="button"
           data-testid="consent-no"
           onClick={() => { setShow(false); setStatsOptOut(true); }}
-          className="min-h-10 rounded-full border border-border px-3.5 text-xs font-medium hover:bg-muted cursor-pointer sm:text-sm"
+          className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full border border-border px-3 text-xs font-medium hover:bg-muted cursor-pointer sm:px-3.5 sm:text-sm"
         >
           Essential Only
         </button>
@@ -38,7 +38,7 @@ export default function ConsentBanner() {
           type="button"
           data-testid="consent-yes"
           onClick={() => { setShow(false); setStatsOptOut(false); }}
-          className="min-h-10 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-90 cursor-pointer sm:text-sm"
+          className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90 cursor-pointer sm:px-3.5 sm:text-sm"
         >
           Accept Analytics
         </button>

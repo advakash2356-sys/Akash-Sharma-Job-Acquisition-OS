@@ -82,7 +82,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
 
   const nav = (
     <header className="fixed inset-x-0 top-4 z-50 flex flex-col items-center px-4">
-      <nav className={`nav-pill-glass flex w-full max-w-3xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(0,0,0,0.45)]' : 'shadow-[0_4px_20px_-8px_rgba(0,0,0,0.25)]'}`} aria-label="Primary">
+      <nav className={`nav-pill-glass flex w-full max-w-3xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(28,22,18,0.38)]' : 'shadow-[0_4px_20px_-8px_rgba(28,22,18,0.22)]'}`} aria-label="Primary">
         <span className="display text-xl whitespace-nowrap">Job Acquisition OS</span>
         <div className="hidden items-center gap-5 text-sm sm:flex">
           <a href="#path" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">The path</a>
@@ -97,7 +97,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         </div>
       </nav>
       {menuOpen && (
-        <div data-testid="landing-mobile-drawer" className="nav-pill-glass mt-2 grid w-full max-w-3xl gap-1 rounded-3xl p-3 shadow-2xl sm:hidden" role="navigation" aria-label="Mobile navigation">
+        <div data-testid="landing-mobile-drawer" className="drawer-in nav-pill-glass mt-2 grid w-full max-w-3xl gap-1 rounded-3xl p-3 shadow-[0_16px_40px_-12px_rgba(28,22,18,0.34)] sm:hidden" role="navigation" aria-label="Mobile navigation">
           <a href="#path" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">The path</a>
           <a href="#tools" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Toolkit</a>
           <a href="#private" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Privacy</a>
@@ -119,15 +119,15 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
           {wide && <video className="absolute inset-0 hidden h-full w-full object-cover motion-safe:block" src="/hero-loop.mp4" poster="/hero-poster.webp" autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />}
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/80 to-[#0d0b0a]/65" />
-        <div className="hero-copy relative z-30 flex min-h-[92svh] flex-col justify-end px-5 pb-14 pt-[110px] sm:px-10 sm:pb-16">
+        <div className="hero-copy relative z-30 flex min-h-[92svh] flex-col justify-end px-5 pb-32 pt-[110px] sm:px-10 sm:pb-16">
           <p className="hero-fade label mb-4 text-[#ffb089]" data-testid="hero-eyebrow">100% FREE FOR JOB SEEKERS · PRIVACY-FIRST</p>
-          <h1 className="display max-w-[18ch] text-[clamp(2.5rem,min(8.5vw,7.5svh),7rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.6)] leading-[0.95]">
+          <h1 className="display max-w-[18ch] text-[clamp(2.5rem,min(8.5vw,7.5svh),7rem)] [text-shadow:0_2px_24px_rgba(28,22,18,0.65)] leading-[0.95]">
             <span className="block overflow-hidden"><span className="hero-line block">No Bots. No Scams.</span></span>{' '}
             <span className="block overflow-hidden"><span className="hero-line block italic text-[#ffb089]">Just Direct Hires.</span></span>
           </h1>
           <p className="hero-fade mt-5 max-w-2xl text-base text-white/85 sm:text-lg" data-testid="hero-subheadline">Audit sketchy offer letters &amp; service bonds, verify suspicious HR domains live, bypass Easy Apply black holes, and tailor your resume in 2 minutes.</p>
           <div className="hero-fade mt-7 flex flex-wrap items-center gap-3">
-            <button onClick={enter} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff6a2b] px-6 py-3 font-medium text-[#1a0c05] hover:opacity-90 cursor-pointer">Start Free <ArrowUpRight size={18} /></button>
+            <button onClick={enter} className="group inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff6a2b] px-6 py-3 font-medium text-[#1a0c05] transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 cursor-pointer">Start Free <ArrowUpRight size={18} className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></button>
             <a href="/scam-shield" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-3 text-sm font-medium text-white hover:bg-white/15">Try Scam Shield (No Login)</a>
             <a href="#path" className="px-3 py-3 text-sm text-white/85 underline-offset-4 hover:underline">See how it works</a>
           </div>
@@ -145,11 +145,11 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
                 key={t.href}
                 href={t.href}
                 data-testid={t.testid}
-                className="group flex items-start gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/60 hover:bg-accent/30"
+                className="group flex items-start gap-3 rounded-2xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:bg-accent/30 hover:shadow-[0_12px_30px_-14px_rgba(28,22,18,0.22)]"
               >
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-primary"><t.icon size={20} /></span>
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1 font-medium text-foreground group-hover:text-primary">{t.label} <ArrowUpRight size={15} /></span>
+                  <span className="flex items-center gap-1 font-medium text-foreground group-hover:text-primary">{t.label} <ArrowUpRight size={15} className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">{t.sub}</span>
                 </span>
               </a>
@@ -202,8 +202,8 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         <p className="label reveal mb-3 text-primary">The toolkit</p>
         <h2 className="display reveal mb-10 max-w-3xl text-[clamp(2.4rem,6vw,5rem)] leading-[0.95]">Everything between "applied" and "accepted".</h2>
         <div className="grid auto-rows-[220px] gap-4 md:grid-cols-6">
-          <div className="reveal glass relative overflow-hidden rounded-3xl p-6 md:col-span-3 md:row-span-2">
-            <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="A wooden desk with a printed job offer letter and pen ready for review" className="absolute inset-0 h-full w-full object-cover opacity-90" />
+          <div className="reveal media-reveal group glass relative overflow-hidden rounded-3xl p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_38px_-14px_rgba(28,22,18,0.26)] md:col-span-3 md:row-span-2">
+            <img src="/desk-offer.webp" loading="lazy" decoding="async" alt="A wooden desk with a printed job offer letter and pen ready for review" className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-500 group-hover:scale-[1.03]" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
             <div className="relative flex h-full flex-col justify-end text-[#f4ede2]">
               <FileText className="mb-3 text-[#ff6a2b]" />
@@ -226,8 +226,31 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
           <Lock className="reveal mx-auto mb-5 text-[#ff6a2b]" />
           <h2 className="display reveal text-[clamp(2.6rem,8vw,7rem)] leading-[0.92]">Your resume lives in <span className="italic text-[#ff6a2b]">your browser.</span></h2>
           <p className="reveal mx-auto mt-6 max-w-xl text-white/80">Public tools (Scam Shield, Offer Shield, Government Jobs) run client-side with zero server PII. Your resume, jobs and API key stay in this browser's local storage. When you use an AI feature, the text it needs goes through this app to Google Gemini for that request. Export a backup or delete your data any time.</p>
-          <button onClick={enter} className="reveal mt-10 inline-flex items-center gap-2 rounded-full bg-[#ff6a2b] px-8 py-4 text-lg font-medium text-[#1a0c05] hover:opacity-90 cursor-pointer">Open Free Workspace <ArrowUpRight /></button>
+          <button onClick={enter} className="reveal group mt-10 inline-flex items-center gap-2 rounded-full bg-[#ff6a2b] px-8 py-4 text-lg font-medium text-[#1a0c05] transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 cursor-pointer">Open Free Workspace <ArrowUpRight className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></button>
         </div>
+      </section>
+            {/* PLAIN-TEXT QUICK ANSWERS (FOUND #4 — CRAWLABLE, VERIFIABLE FACTS) */}
+      <section id="faq" aria-label="Quick facts and answers" className="mx-auto max-w-6xl px-5 pt-16 pb-6 sm:px-10" data-testid="landing-quick-answers">
+        <p className="label mb-2 text-primary">Plain facts · No hype</p>
+        <h2 className="display mb-6 text-3xl sm:text-4xl">What Job Acquisition OS is, who it is for, and what it costs</h2>
+        <dl className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-border bg-card p-5">
+            <dt className="text-sm font-semibold text-foreground">What is Job Acquisition OS?</dt>
+            <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">A free, browser-first job search workspace and career-protection suite by Akash Sync Agent: live recruiter domain checks (Scam Shield), Indian offer-letter &amp; service-bond audits with FY 2026–27 in-hand pay estimates (Offer Shield), live government job notices across all 36 Indian States and UTs, direct-ATS job feeds, and resume tailoring with your own free Google Gemini key.</dd>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-5">
+            <dt className="text-sm font-semibold text-foreground">Who is it built for?</dt>
+            <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">Job seekers in India (corporate, tech, and government/PSU exams), global remote workers, and anyone checking a suspicious recruiter message or Indian offer letter before signing.</dd>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-5">
+            <dt className="text-sm font-semibold text-foreground">What is the price?</dt>
+            <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">100% free for job seekers. Buy me a coffee only after you get selected, finish your first day, and feel genuinely happy at your new company.</dd>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-5">
+            <dt className="text-sm font-semibold text-foreground">Verifiable proof &amp; privacy</dt>
+            <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">Public tools run with zero login and zero server PII. Scam Shield performs live RDAP domain-age and DNS MX/DMARC lookups on the domain you check; Offer Shield computes FY 2026–27 New vs Old Regime take-home pay locally in your browser; your resume and Gemini key stay in local browser storage.</dd>
+          </div>
+        </dl>
       </section>
       <div className="px-5 pt-8 sm:px-10"><EarlyAccessNote /></div>
       <footer className="grid gap-4 px-5 py-8 text-sm text-muted-foreground sm:px-10">
@@ -261,7 +284,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
 
 function Tile({ cls, icon, title, body, big }: { cls: string; icon: React.ReactNode; title: string; body: string; big?: string }) {
   return (
-    <div className={`reveal glass relative flex flex-col justify-between overflow-hidden rounded-3xl p-6 ${cls}`}>
+    <div className={`reveal glass relative flex flex-col justify-between overflow-hidden rounded-3xl p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-14px_rgba(28,22,18,0.22)] ${cls}`}>
       <div className="flex items-start justify-between text-primary">{icon}{big && <span className="display text-7xl leading-none text-gold">{big}</span>}</div>
       <div><h3 className="display text-3xl leading-tight">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{body}</p></div>
     </div>
