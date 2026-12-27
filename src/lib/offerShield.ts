@@ -3,7 +3,7 @@ import { normalizeConfusables } from './verdictGuard';
 export const STATUTORY_LAST_VERIFIED = '25 Dec 2026';
 export type Risk = 'red' | 'amber' | 'info';
 export const getHighRiskClauses = (clauses: Clause[]): Clause[] => clauses.filter((c) => c.risk === 'red' || c.risk === 'amber');
-export interface Clause { kind: string; risk: Risk; sentence: string; why: string; detail?: string }
+export interface Clause { kind: string; risk: Risk; sentence: string; why: string; detail?: string; statuteLabel?: string; statuteUrl?: string }
 const DUR = /(\d{1,3}|one|two|three|four|six|twelve|eighteen|twenty[- ]four)\s*(?:\(\d+\)\s*)?(days?|weeks?|months?|years?)/i;
 const AMT = /(?:₹|rs\.?|inr)\s?\d[\d,]*(?:\.\d+)?(?:\s*(?:lakhs?|lacs?|crores?|l|cr))?|\d[\d,]*\s*(?:lakhs?|lacs?)/i;
 const W: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, six: 6, twelve: 12, eighteen: 18, 'twenty four': 24, 'twenty-four': 24 };
@@ -11,10 +11,10 @@ export function toDays(m: RegExpMatchArray | null): number | null {
   if (!m) return null; const n = W[m[1].toLowerCase()] ?? Number(m[1]); const u = m[2].toLowerCase();
   return u.startsWith('day') ? n : u.startsWith('week') ? n * 7 : u.startsWith('month') ? n * 30 : n * 365;
 }
-const RULES: { kind: string; re: RegExp; why: string; risk: (s: string) => Risk }[] = [
+const RULES: { kind: string; re: RegExp; why: string; risk: (s: string) => Risk; statuteLabel?: string; statuteUrl?: string }[] = [
   { kind: 'Service bond', re: /\b(service (bond|agreement)|bond(?!\s+period)|minimum (service|tenure)|lock[- ]in)\b/i, why: 'You may have to pay money if you leave before a set time. Under Indian Contract Act, 1872 §74, only reasonable compensation for actual loss (such as documented training spend) is generally recoverable, not an arbitrary penalty (Last verified: 25 Dec 2026). Ask for the amount, how it reduces over time, and what it covers.', risk: (s) => (AMT.test(s) || /penalt/i.test(s) ? 'red' : 'amber') },
   { kind: 'Pay to join / deposit', re: /\b((refundable |security |caution )deposit|deposit (of|amount)|pay(ment)? (to|before) (join|joining)|joining (fee|charges?)|registration (fee|charges?)|kit (fee|charges?)|laptop (deposit|charges?))\b/i, why: 'Asking a new hire to pay a deposit or fee to join is a serious warning sign. Genuine employers do not charge candidates. Do not pay; ask for this in writing.', risk: () => 'red' },
-  { kind: 'Non-compete', re: /\b(non[- ]?compete|shall not (join|work for|engage)|competitor|competing business)\b/i, why: 'Limits where you can work after leaving. In India, section 27 of the Indian Contract Act, 1872 (§27) generally makes restraints on trade after employment void (Last verified: 25 Dec 2026), but read it and ask: https://indiacode.gov.in/items/bed694e8-33e7-4d81-94f8-fb894b85f111', risk: () => 'amber' },
+  { kind: 'Non-compete', re: /\b(non[- ]?compete|shall not (join|work for|engage)|competitor|competing business)\b/i, why: 'Limits where you can work after leaving. In India, section 27 of the Indian Contract Act, 1872 (§27) generally makes restraints on trade after employment void (Last verified: 25 Dec 2026), but read it carefully and ask HR to narrow or remove it.', statuteLabel: 'View Section 27 on India Code ↗', statuteUrl: 'https://indiacode.gov.in/items/bed694e8-33e7-4d81-94f8-fb894b85f111', risk: () => 'amber' },
   { kind: 'Non-solicit', re: /\bnon[- ]?solicit/i, why: 'Stops you approaching the company\'s clients or staff for a period. Check how long and how wide.', risk: () => 'info' },
   { kind: 'Notice period', re: /\b(notice period|(\d+|one|two|three|six)\s*(days?|months?)['’]?\s*(written )?notice|notice of (\d+|one|two|three))/i, why: 'Long notice periods make it harder to join your next job. 30 to 60 days is common; 90 days is long.', risk: (s) => { const d = toDays(s.match(DUR)); return d != null && d >= 90 ? 'red' : d != null && d > 60 ? 'amber' : 'info'; } },
   { kind: 'Clawback / repayment', re: /\b(claw ?back|repay|refund (the|any)|recover(y|ed)? (of|from)|reimburse the company|joining bonus|relocation (assistance|bonus|allowance)|sign[- ]on bonus)\b/i, why: 'Money you may have to return if you leave early. Ask for the exact amount and time period in writing.', risk: (s) => (/repay|claw|recover|refund|reimburse/i.test(s) ? 'amber' : 'info') },
@@ -32,7 +32,7 @@ export function scanOffer(text: string): Clause[] {
   for (const s of sentences(normalizeConfusables(text || ''))) for (const r of RULES) if (r.re.test(s)) {
     if (out.some((c) => c.kind === r.kind && c.sentence === s)) continue;
     const d = s.match(DUR), a = s.match(AMT);
-    out.push({ kind: r.kind, risk: r.risk(s), sentence: s.slice(0, 400), why: r.why, detail: [a?.[0], d?.[0]].filter(Boolean).join(' · ') || undefined });
+    out.push({ kind: r.kind, risk: r.risk(s), sentence: s.slice(0, 400), why: r.why, detail: [a?.[0], d?.[0]].filter(Boolean).join(' · ') || undefined, ...(r.statuteUrl ? { statuteLabel: r.statuteLabel, statuteUrl: r.statuteUrl } : {}) });
   }
   const order = { red: 0, amber: 1, info: 2 } as const;
   return out.sort((x, y) => order[x.risk] - order[y.risk]);
@@ -173,4 +173,52 @@ export function parseOfferText(text: string): OfferFacts {
   if ((out.joiningBonus || /joining bonus|sign[- ]?on bonus/i.test(t)) && claw) out.warnings.push('Joining bonus can be clawed back: check how many months you must stay and whether repayment is pro-rata.');
   if ((out.retentionBonus || /retention bonus/i.test(t))) out.warnings.push('Retention bonus is paid only if you stay; do not count it as fixed pay.');
   return out;
+}
+
+/** Builds a polite, tailored HR clarification email for flagged offer clauses or high variable pay. */
+export function buildHrClarificationEmail(clauses: Clause[], variablePct = 0): string {
+  const high = getHighRiskClauses(clauses);
+  const bullets: string[] = [];
+  const seen = new Set<string>();
+  const add = (k: string, line: string) => { if (!seen.has(k)) { seen.add(k); bullets.push('- ' + line); } };
+  if (variablePct >= 15) {
+    add('var', 'Fixed vs. variable pay (' + variablePct + '% variable): Could you share the monthly fixed vs. variable breakup, payout frequency, and objective payout criteria?');
+  }
+  for (const c of high) {
+    const d = c.detail ? ' (' + c.detail + ')' : '';
+    if (c.kind === 'Service bond' || c.kind === 'Liquidated damages') {
+      add('bond', c.kind + d + ': Could you clarify what documented training cost this covers and whether the amount reduces pro-rata over the tenure?');
+    } else if (c.kind === 'Notice period') {
+      add('notice', 'Notice period' + d + ': Is the notice period negotiable to 30–60 days, and is notice buy-out / adjustment against accrued leave available?');
+    } else if (c.kind === 'Original documents held') {
+      add('docs', 'Document verification: I am happy to show originals for in-person verification and submit self-attested copies, rather than depositing original certificates with HR.');
+    } else if (c.kind === 'Pay to join / deposit') {
+      add('deposit', 'Joining fee / deposit: Could you confirm in writing why any candidate payment is mentioned, as I cannot pay a fee or deposit to join?');
+    } else if (c.kind === 'Non-compete') {
+      add('noncompete', 'Post-employment non-compete' + d + ': Could this be narrowed to confidentiality and non-solicitation, as broad post-employment non-competes are generally unenforceable under Section 27 of the Indian Contract Act?');
+    } else if (c.kind === 'Clawback / repayment' || c.kind === 'Training cost recovery') {
+      add('clawback', c.kind + d + ': Could you share the exact pro-rata schedule and conditions under which any repayment would apply?');
+    } else if (c.kind === 'Broad IP / moonlighting') {
+      add('ip', 'Intellectual property clause: Could we confirm that personal, unrelated projects created outside work hours on personal devices are carved out?');
+    } else {
+      add(c.kind, c.kind + d + ': Could you share written clarification on how this clause is applied in practice?');
+    }
+  }
+  if (!bullets.length) {
+    bullets.push('- Compensation breakup: Could you share the detailed monthly fixed vs. variable salary structure and PF contribution basis (₹1,800/mo cap vs. 12% of full basic)?');
+  }
+  return [
+    'Subject: Clarification on a few offer letter terms',
+    '',
+    'Hi [HR / Hiring Manager Name],',
+    '',
+    'Thank you for sharing the offer letter — I am excited about the role and team. Before I sign and confirm my joining date, could you please clarify the following points in writing?',
+    '',
+    ...bullets,
+    '',
+    'Once these are clear, I will be glad to proceed promptly. Thank you for your time.',
+    '',
+    'Best regards,',
+    '[Your Name]',
+  ].join('\n');
 }
