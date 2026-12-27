@@ -11,6 +11,8 @@ import express from "express";
 import aliveHandler from "./api/jobs/alive.js";
 import feedbackHandler from "./api/feedback.js";
 import commentsHandler from "./api/comments.js";
+import gmailSyncHandler from "./api/gmail-sync/[action].js";
+import mcpHandler from "./api/mcp/[action].js";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { verifyGoogleIdToken } from "./server/googleAuth.js";
@@ -60,6 +62,8 @@ async function startServer() {
   });
   app.all("/api/feedback", (req, res) => feedbackHandler(req, res));
   app.all("/api/comments", (req, res) => commentsHandler(req, res));
+  app.all("/api/gmail-sync/:action", (req, res) => { (req as any).query = { ...req.query, action: req.params.action }; return gmailSyncHandler(req, res); });
+  app.all("/api/mcp/:action", (req, res) => { (req as any).query = { ...req.query, action: req.params.action }; return mcpHandler(req, res); });
   app.post("/api/jobs/alive", (req, res) => aliveHandler(req, res));
   app.post("/api/jobs/search", async (req, res) => {
     try {

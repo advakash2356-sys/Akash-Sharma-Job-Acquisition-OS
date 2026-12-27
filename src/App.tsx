@@ -128,7 +128,7 @@ const PILLARS: { group: string; items: NavItem[] }[] = [
     group: 'TRACK & PREP',
     items: [
       { id: 'voice-practice', label: 'Voice Interview (Beta)', icon: GraduationCap, public: true },
-      { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'overview', label: 'CEO Dashboard', icon: LayoutDashboard, public: true },
       { id: 'tracker', label: 'Application Tracker', icon: KanbanSquare },
       { id: 'prep', label: 'Interview Prep', icon: CalendarDays },
     ],

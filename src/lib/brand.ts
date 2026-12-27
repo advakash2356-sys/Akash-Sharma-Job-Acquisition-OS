@@ -22,7 +22,7 @@ export const GOATCOUNTER_CODE = 'akashsyncagent';
 export const PUBLIC_PAGES = [
   'about', 'terms', 'feedback', 'privacy', 'security', 'accessibility',
   'scam-shield', 'offer-shield', 'remote-kit', 'h1b-sprint', 'gov-jobs',
-  'voice-practice', 'employers', 'refund-policy', 'contact',
+  'voice-practice', 'overview', 'employers', 'refund-policy', 'contact',
 ] as const;
 /** Launch channels. Each link carries ref=<channel>, which GoatCounter records as the source of the visit. */
 export const CHANNELS = ['instagram', 'youtube', 'facebook', 'linkedin', 'x', 'whatsapp'] as const;
