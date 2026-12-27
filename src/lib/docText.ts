@@ -16,8 +16,29 @@ async function pdfPagesToCanvas(file: File, max = 10): Promise<HTMLCanvasElement
   for (let i = 1; i <= Math.min(doc.numPages, max); i++) { const page = await doc.getPage(i); const vp = page.getViewport({ scale: 2 }); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await page.render({ canvasContext: c.getContext('2d')!, viewport: vp, canvas: c } as any).promise; out.push(c); }
   return out;
 }
-export const OFFER_ACCEPT = '.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,image/*,application/pdf';
+export const MAX_OFFER_FILE_BYTES = 10 * 1024 * 1024; // 10 MB strict upload cap
+export const ALLOWED_OFFER_EXT = /\.(pdf|docx|txt|png|jpe?g|webp)$/i;
+export const ALLOWED_OFFER_MIME = new Set([
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+]);
+export function validateOfferFile(file: { name: string; size: number; type?: string }): void {
+  if (file.size > MAX_OFFER_FILE_BYTES) {
+    throw new Error('File is too large (max 10 MB). Compress or paste the text instead.');
+  }
+  const extOk = ALLOWED_OFFER_EXT.test(file.name || '');
+  const mimeOk = !file.type || ALLOWED_OFFER_MIME.has(file.type.toLowerCase());
+  if (!extOk || !mimeOk) {
+    throw new Error('Unsupported file type. Upload a PDF, DOCX, TXT, PNG, JPG, or WEBP file.');
+  }
+}
+export const OFFER_ACCEPT = '.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/pdf';
 export async function readOfferFile(file: File, onProgress?: (p: string) => void): Promise<string> {
+  validateOfferFile(file);
   if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name)) return ocr([file], onProgress);
   try { return await parseResumeFile(file); }
   catch (e) {

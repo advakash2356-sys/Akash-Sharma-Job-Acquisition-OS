@@ -210,10 +210,25 @@ TRACKED JOBS:\n${tracked || "(none)"}\n\nITEMS:\n${items}`, {
         }) };
       }
 
-export async function handleAction(action: string, body: Body, apiKey?: string) {
+export const allowPublicAiFromHeaders = (headers: Record<string, any> | undefined): boolean => {
+  const v = headers?.["x-allow-public-ai"] ?? headers?.["X-Allow-Public-Ai"];
+  return String(v || "").trim() === "1" || String(v || "").trim().toLowerCase() === "true";
+};
+
+export async function handleAction(action: string, body: Body, apiKey?: string, allowPublicAi = false) {
   const key = apiKey || process.env.GEMINI_API_KEY;
-  // No key anywhere: use the keyless free AI fallback instead of failing (free tier, $0).
-  if (!key && !freeAiAvailable() && action !== "test-key") throw new ApiError(400, "No API key set. Add your free Gemini key in Settings.", "NO_API_KEY");
+  // Gate keyless public AI fallback (text.pollinations.ai): never silently send sensitive inputs without explicit opt-in.
+  if (!key && action !== "test-key") {
+    if (!freeAiAvailable()) throw new ApiError(400, "No API key set. Add your free Gemini key in Settings.", "NO_API_KEY");
+    const optedIn = allowPublicAi || body?.allowPublicAiFallback === true;
+    if (!optedIn) {
+      throw new ApiError(
+        403,
+        "No Gemini API key is set. Sending text to the third-party public AI fallback (text.pollinations.ai) requires explicit opt-in confirmation, or add your free Gemini key in Settings.",
+        "PUBLIC_AI_CONSENT_REQUIRED"
+      );
+    }
+  }
   const mk = () => (key ? new GoogleGenAI({ apiKey: key }) : (keylessClient() as unknown as GoogleGenAI));
   if (action === "test-key") {
     if (!key) throw new ApiError(400, "No API key set. Add your free Gemini key in Settings.", "NO_API_KEY");

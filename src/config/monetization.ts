@@ -36,12 +36,13 @@ export const MONETIZATION = {
       'CTC mismatch',
       'Original documents',
     ] as readonly string[],
+    roiHeadline: "Don't lose ₹1.5L+ to a hidden variable-pay gap or service bond — get your tailored negotiation script for ₹299",
     tripwire: {
       enabled: true,
-      label: 'Get Custom Counter-Offer & HR Negotiation Script (₹299)',
+      label: 'Get Tailored Negotiation Script / 15-Min Review (₹299)',
       priceInr: 299,
-      url: '', // Configure Razorpay / Dodo Payments checkout URL when live
-      comingSoonNote: 'Early-access waitlist — leave your request via Feedback and we will send your tailored HR negotiation script link.',
+      url: (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_OFFER_SHIELD_299_URL || '' : ''), // Optional checkout URL via env
+      comingSoonNote: "Early-access waitlist — leave your request via Feedback and we'll notify you as soon as direct checkout opens.",
     } satisfies OfferActionConfig,
     careerCoachReferral: {
       enabled: true,

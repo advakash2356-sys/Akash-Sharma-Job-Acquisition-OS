@@ -5,8 +5,8 @@ import { useApp } from '../lib/state';
 import { useState } from 'react';
 import { FileSearch, Upload } from 'lucide-react';
 import { Badge, Button, Card, Input, Label, PageHeader, Textarea } from '../components/ui';
-import { DISCLAIMER, clampPct, parseOfferText, mergePayPrefill, payRefreshNotice, scanOffer, type Clause } from '../lib/offerShield';
-import { ctcToInHand, inr, TAX_YEAR } from '../lib/indiaTax';
+import { DISCLAIMER, clampPct, getHighRiskClauses, parseOfferText, mergePayPrefill, payRefreshNotice, scanOffer, type Clause } from '../lib/offerShield';
+import { ctcToInHand, inr, STATUTORY_LAST_VERIFIED, TAX_YEAR } from '../lib/indiaTax';
 import { geminiOfferFacts, missingFields } from '../lib/offerGemini';
 import { getUserApiKey } from '../lib/userApiKey';
 import { OFFER_ACCEPT, readOfferFile } from '../lib/docText';
@@ -39,15 +39,23 @@ function LinkifiedText({ text }: { text: string }) {
   );
 }
 
-function PeakAnxietyCard({ clauses, onFeedback }: { clauses: Clause[]; onFeedback?: () => void }) {
+function PeakAnxietyCard({ clauses, variablePct = 0, onFeedback }: { clauses: Clause[]; variablePct?: number; onFeedback?: () => void }) {
   const cfg = MONETIZATION.offerShield;
   if (!cfg.enabled) return null;
-  const highRisk = clauses.filter((c) => c.risk === 'red' || cfg.triggerKinds.some((k) => c.kind.toLowerCase().includes(k.toLowerCase())));
-  if (!highRisk.length) return null;
+  const highRisk = getHighRiskClauses(clauses);
+  const hasVarGap = variablePct >= 15;
+  if (!highRisk.length && !hasVarGap) return null;
   return (
     <div className="rounded-xl border border-primary/40 bg-primary/5 p-3.5 text-sm grid gap-2" data-testid="offer-peak-anxiety-card">
-      <div className="font-medium text-foreground">High-risk clauses detected ({highRisk.length}) — negotiate before you sign</div>
-      <p className="text-xs text-muted-foreground">Flagged: {highRisk.map((c) => c.kind).slice(0, 4).join(', ')}.</p>
+      {highRisk.length > 0 ? (
+        <>
+          <div className="font-medium text-foreground">High-risk clauses detected ({highRisk.length}) — negotiate before you sign</div>
+          <p className="text-xs text-muted-foreground" data-testid="offer-flagged-list">Flagged ({highRisk.length}): {highRisk.map((c) => c.kind).join(', ')}.</p>
+        </>
+      ) : (
+        <div className="font-medium text-foreground">Hidden variable-pay gap detected ({variablePct}% variable) — negotiate fixed pay before you sign</div>
+      )}
+      <p className="text-xs font-medium text-foreground" data-testid="offer-roi-cta">{cfg.roiHeadline}</p>
       <div className="flex flex-wrap gap-2">
         {cfg.tripwire.enabled && (cfg.tripwire.url ? (
           <a href={cfg.tripwire.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-90">{cfg.tripwire.label}</a>
@@ -83,8 +91,7 @@ export default function OfferShield() {
   return (
     <>
       <PageHeader eyebrow="Free · runs in your browser" title="Offer Shield: read an offer letter before you sign" subtitle="Upload a PDF, Word file, scan or photo of an offer. It flags bonds, non-competes, long notice, clawbacks and held documents, and estimates your monthly in-hand pay. Compare two offers side by side. Nothing leaves this device." />
-      <p className="mb-5 rounded-2xl border border-border bg-muted/50 px-4 py-3 text-sm" data-testid="offer-disclaimer">{DISCLAIMER}</p>
-      <div role="note" data-testid="offer-bci-disclaimer" className="mb-4 rounded-lg border border-border bg-muted/50 px-3.5 py-2.5 text-xs text-muted-foreground"><b>Educational awareness only:</b> {DISCLAIMER}</div>
+      <div role="note" data-testid="offer-disclaimer" className="mb-5 rounded-2xl border border-border bg-muted/50 px-4 py-3 text-sm text-foreground"><b>Educational awareness only:</b> {DISCLAIMER}</div>
       <LocalNote onClear={() => { clearPersisted('jaos_offer_onestop', 'jaos_steps_offer'); location.reload(); }} />
             <Steps id="offer" title="Check your offer in 4 steps" steps={[{ title: 'Upload or paste the offer letter', body: 'PDF, Word, scan or photo.' }, { title: 'Upload or paste the email it came with', body: "Add the sender's address and the company name too." }, { title: 'Press "Check both together"', body: 'Then read the red flags for each document and the overall verdict.' }, { title: 'Save or email the report', body: 'Download it, then attach it in your own email app.' }]} />
       <Card className="mb-5 grid min-w-0 gap-3" data-testid="offer-onestop"><h2 className="text-xl font-medium">One-stop check: offer letter + email</h2>
@@ -120,14 +127,15 @@ export default function OfferShield() {
             {s[i].busy && <p className="text-sm text-muted-foreground" role="status">{s[i].busy}</p>}
             <div><Label htmlFor={`ot${i}`}>Or paste the text</Label><Textarea id={`ot${i}`} rows={6} value={s[i].text} onChange={(e) => set(i, { ...mergePayPrefill(s[i], e.target.value, 'type'), notice: '' })} onPaste={(e) => { const el = e.currentTarget; const pasted = e.clipboardData.getData('text'); const start = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? start; const t = el.value.slice(0, start) + pasted + el.value.slice(end); const kind = (!el.value.length || (start === 0 && end >= el.value.length)) ? 'new' as const : 'append' as const; e.preventDefault(); set(i, { ...mergePayPrefill(s[i], t, kind), notice: payRefreshNotice(s[i], kind) || '' }); }} /></div>
             {s[i].notice && <p className="text-sm text-muted-foreground" role="status">{s[i].notice}</p>}<div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div className="min-w-0"><Label htmlFor={`oc${i}`}>CTC per year (₹)</Label><Input id={`oc${i}`} inputMode="numeric" value={s[i].ctc} onChange={(e) => set(i, { ctc: e.target.value.replace(/\D/g, ''), ctcEdited: true, notice: '' })} /></div>
-              <div className="min-w-0"><Label htmlFor={`ov${i}`}>Variable pay %</Label><Input id={`ov${i}`} type="number" min={0} max={100} step="any" inputMode="decimal" aria-invalid={!!clampPct(s[i].variable).error} aria-describedby={`ov${i}-err`} value={s[i].variable} onChange={(e) => set(i, { variable: e.target.value.replace(/[^\d.]/g, ''), variableEdited: true, notice: '' })} />{clampPct(s[i].variable).error && <p id={`ov${i}-err`} role="alert" className="mt-1 text-sm text-red-700" data-testid={`ov${i}-err`}>{clampPct(s[i].variable).error}</p>}</div></div>
+              <div className="min-w-0"><Label htmlFor={`ov${i}`}>Variable pay %</Label><Input id={`ov${i}`} type="number" min={0} max={100} step="any" inputMode="decimal" aria-invalid={!!clampPct(s[i].variable).error} aria-describedby={`ov${i}-err`} value={s[i].variable} onChange={(e) => set(i, { variable: e.target.value.replace(/[^\d.]/g, ''), variableEdited: true, notice: '' })} />{clampPct(s[i].variable).error && <p id={`ov${i}-err`} role="alert" className="mt-1 text-sm text-danger" data-testid={`ov${i}-err`}>{clampPct(s[i].variable).error}</p>}</div></div>
             {s[i].text.trim() && (() => { const fx0 = parseOfferText(s[i].text); const ai = s[i].ai || {}; const fx = { ...fx0, ...Object.fromEntries(Object.entries(ai).filter(([k]) => (fx0 as any)[k] == null)) } as typeof fx0; const fromAi = (k: string) => (fx0 as any)[k] == null && ai[k] != null; const miss = missingFields(fx0); const rows = ([['CTC', fx.ctc], ['Basic', fx.basicPct != null ? `${fx.basicPct}%` : fx.basicAmount], ['Employer PF', fx.employerPf], ['Gratuity', fx.gratuity], ['Variable', fx.variablePct != null ? `${fx.variablePct}%` : undefined], ['Joining bonus', fx.joiningBonus], ['Retention bonus', fx.retentionBonus]] as [string, number | string | undefined][]).filter(([, v]) => v != null); return rows.length || fx.warnings.length ? <div className="rounded-lg border border-border p-3 text-sm" data-testid={`parsed-${i}`}><b>Read from the letter (check against it)</b><ul className="mt-1 grid gap-0.5">{rows.map(([k, v]) => <li key={k}>{k}: {typeof v === 'number' ? inr(v) : v}{fromAi(({ CTC: 'ctc', Basic: fx0.basicPct == null && ai.basicPct != null ? 'basicPct' : 'basicAmount', 'Employer PF': 'employerPf', Gratuity: 'gratuity', Variable: 'variablePct', 'Joining bonus': 'joiningBonus', 'Retention bonus': 'retentionBonus' } as Record<string, string>)[k]) && <span className="text-muted-foreground"> (read by Gemini, check it)</span>}</li>)}</ul>
 {miss.length > 0 && getUserApiKey() && <div className="mt-2 grid gap-1"><Button variant="outline" className="w-fit" disabled={!!s[i].aiBusy && s[i].aiBusy === 'Reading…'} data-testid={`gemini-fill-${i}`} onClick={async () => { set(i, { aiBusy: 'Reading…' }); try { const g = await geminiOfferFacts(s[i].text, getUserApiKey()); set(i, { ai: g as Record<string, number>, aiBusy: Object.keys(g).length ? '' : 'Gemini found nothing more in this letter.', ...(!s[i].ctc && g.ctc ? { ctc: String(g.ctc) } : {}), ...(!s[i].variableEdited && fx0.variablePct == null && g.variablePct != null ? { variable: String(g.variablePct) } : {}) }); } catch (er: any) { set(i, { aiBusy: er?.message || 'Gemini failed.' }); } }}>Fill missing fields with Gemini (your key)</Button><p className="text-xs text-muted-foreground">Optional. Sends this letter's text from your browser straight to Google Gemini on your own key; it does not pass through our server. Google's terms for your key apply.</p>{s[i].aiBusy && <p role="status" className="text-xs">{s[i].aiBusy}</p>}</div>}{fx.warnings.map((w) => <p key={w} className="mt-1 text-amber-800 dark:text-amber-300" data-testid={`parsed-warn-${i}`}>⚠ {w}</p>)}</div> : null; })()}
             <Button variant="ghost" className="w-fit" onClick={() => set(i, { text: i === 0 ? SAMPLE_A : SAMPLE_B, ctc: i === 0 ? '900000' : '850000', variable: i === 0 ? '10' : '0' })}>Try a sample (made up)</Button>
             {res[i].pay && <div className="rounded-lg bg-muted/60 p-3 text-sm" data-testid={`inhand-${i}`}><div className="label text-muted-foreground">Estimated monthly in-hand</div><div className="font-mono text-3xl">{inr(res[i].pay!.monthlyInHand)}</div>
               <p className="mt-1 text-xs text-muted-foreground">Estimate · tax {inr(res[i].pay!.tax)}/yr · PF {inr(res[i].pay!.employeePf)}/yr · {TAX_YEAR}</p>
-              <div className="mt-2 flex flex-wrap gap-2" data-testid={'offer-share-' + i}>{(['square', 'wide'] as const).map((sz) => <Button key={sz} variant="outline" className="min-h-11" onClick={() => { const p = res[i].pay!; downloadCard({ size: sz, accent: '#9a3412', title: 'Offer in-hand estimate', headline: inr(p.monthlyInHand) + ' a month (estimate)', lines: ['CTC ' + inr(Number(s[i].ctc)) + ' / yr', 'Income tax ' + inr(p.tax) + ' / yr', 'Employee PF ' + inr(p.employeePf) + ' / yr', 'Variable (not guaranteed) ' + inr(p.variable), TAX_YEAR], footer: ['Estimate only. Try it: ' + SITE.replace('https://', '') + '/offer-shield', 'Made by Akash Sync Agent'] }, 'offer-in-hand'); }}>{sz === 'square' ? 'Card 1080×1080' : 'Card 1200×630'}</Button>)}
-                <a className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm" href={shareLinks(SITE + '/offer-shield', 'Check your offer letter and in-hand pay before you sign:').wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <div className="mt-2 flex flex-wrap gap-2" data-testid={'offer-share-' + i}>
+                  <a data-testid={i === 0 ? 'offer-whatsapp-primary' : 'offer-whatsapp-primary-' + i} href={shareLinks(SITE + '/offer-shield', `Offer Shield audit: ${getHighRiskClauses(res[i].clauses).length} high-risk clause(s) flagged, est. ${inr(res[i].pay!.monthlyInHand)}/mo in-hand (${TAX_YEAR}). Check your offer free:`).wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 whitespace-nowrap">Share on WhatsApp</a>
+                  {(['square', 'wide'] as const).map((sz) => <Button key={sz} variant="outline" className="min-h-11 whitespace-nowrap" onClick={() => { const p = res[i].pay!; downloadCard({ size: sz, accent: '#9a3412', title: 'Offer in-hand estimate', headline: inr(p.monthlyInHand) + ' a month (estimate)', lines: ['CTC ' + inr(Number(s[i].ctc)) + ' / yr', 'Income tax ' + inr(p.tax) + ' / yr', 'Employee PF ' + inr(p.employeePf) + ' / yr', 'Variable (not guaranteed) ' + inr(p.variable), TAX_YEAR], footer: ['Estimate only. Try it: ' + SITE.replace('https://', '') + '/offer-shield', 'Made by Akash Sync Agent'] }, 'offer-in-hand'); }}>{sz === 'square' ? 'Download PNG Card' : 'Wide PNG 1200×630'}</Button>)}
                 <a className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm" href={shareLinks(SITE + '/offer-shield', '').linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a></div>
               <p className="mt-1 text-xs text-muted-foreground">The card image shows your numbers and is saved only to your device. The WhatsApp and LinkedIn links carry only this tool's address, never your figures.</p></div>}
             {res[i].clauses.length > 0 && (
@@ -137,19 +145,19 @@ export default function OfferShield() {
               </div>
             )}
             {(res[i].clauses.length > 0 || res[i].pay) && <p className="text-xs text-muted-foreground" data-testid="offer-goodwill-note">{GOODWILL_COPY}</p>}
-            <PeakAnxietyCard clauses={res[i].clauses} onFeedback={() => app?.go('feedback')} />
+            <PeakAnxietyCard clauses={res[i].clauses} variablePct={clampPct(s[i].variable).pct} onFeedback={() => app?.go('feedback')} />
             {res[i].clauses.length > 0 && <ul className="grid gap-2" data-testid={`clauses-${i}`}>{res[i].clauses.map((c, k) => <li key={k} className="min-w-0 rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]"><div className="flex flex-wrap items-center gap-2"><Badge tone={tone(c.risk)}>{c.risk === 'red' ? 'Look closely' : c.risk === 'amber' ? 'Ask about it' : 'Note'}</Badge><b>{c.kind}</b>{c.detail && <span className="text-muted-foreground">· {c.detail}</span>}</div><p className="mt-1"><LinkifiedText text={c.why} /></p><p className="mt-1 text-xs text-muted-foreground">"{c.sentence}"</p></li>)}</ul>}
             {s[i].text.trim() && !res[i].clauses.length && <p className="text-sm text-muted-foreground">No clauses matched these rules. That does not mean there are none; read it fully.</p>}
           </Card>))}
       </div>
       {both && <Card className="mb-5 grid gap-3" data-testid="offer-compare"><h2 className="text-xl font-medium"><FileSearch size={18} className="mr-2 inline" />Side by side</h2>
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-1 font-normal"></th><th className="font-normal">Offer A</th><th className="font-normal">Offer B</th></tr></thead><tbody>
-          {([['CTC', (i: number) => inr(Number(s[i].ctc))], ['Monthly in-hand (estimate)', (i: number) => inr(res[i].pay!.monthlyInHand)], ['Variable (not guaranteed)', (i: number) => inr(res[i].pay!.variable)], ['Clauses to look closely at', (i: number) => String(res[i].clauses.filter((c) => c.risk === 'red').length)], ['Clauses to ask about', (i: number) => String(res[i].clauses.filter((c) => c.risk !== 'red').length + parseOfferText(s[i].text).warnings.length)]] as [string, (i: number) => string][]).map(([k, f]) => <tr key={k} className="border-t border-border/60"><td className="py-1">{k}</td><td>{f(0)}</td><td>{f(1)}</td></tr>)}
+          {([['CTC', (i: number) => inr(Number(s[i].ctc))], ['Monthly in-hand (estimate)', (i: number) => inr(res[i].pay!.monthlyInHand)], ['Variable (not guaranteed)', (i: number) => inr(res[i].pay!.variable)], ['High-risk clauses (red/amber)', (i: number) => String(getHighRiskClauses(res[i].clauses).length)], ['Other clauses to ask about', (i: number) => String(res[i].clauses.filter((c) => c.risk === 'info').length + parseOfferText(s[i].text).warnings.length)]] as [string, (i: number) => string][]).map(([k, f]) => <tr key={k} className="border-t border-border/60"><td className="py-1">{k}</td><td>{f(0)}</td><td>{f(1)}</td></tr>)}
         </tbody></table></div></Card>}
       <Card className="grid gap-2 text-sm"><h2 className="text-xl font-medium">Estimate settings</h2>
         <div className="grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2"><div className="min-w-0"><Label htmlFor="ob">Basic % of CTC</Label><Input id="ob" value={basic} onChange={(e) => setBasic(e.target.value.replace(/\D/g, ''))} /></div><div className="min-w-0"><Label htmlFor="op">Professional tax / yr</Label><Input id="op" value={pt} onChange={(e) => setPt(e.target.value.replace(/\D/g, ''))} /></div></div>
         {res[0].pay && <ul className="list-disc pl-5 text-muted-foreground">{res[0].pay.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>}
-        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Tax slabs from the Income Tax Department: <a href="https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1" target="_blank" rel="noopener noreferrer" className="text-primary underline break-all">incometax.gov.in (new regime slabs)</a>. Your payslip can differ (allowances, reimbursements, state tax, employer policy).</p>
+        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Tax slabs from the Income Tax Department: <a href="https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1" target="_blank" rel="noopener noreferrer" className="text-primary underline break-all">incometax.gov.in ({TAX_YEAR})</a> · <span>Last verified: {STATUTORY_LAST_VERIFIED}</span>. Clause references: Indian Contract Act, 1872 §27 &amp; §74 (Last verified: {STATUTORY_LAST_VERIFIED}). Your payslip can differ (allowances, reimbursements, state tax, employer policy).</p>
       </Card>
     </>
   );

@@ -1,0 +1,39 @@
+# Job Acquisition OS
+
+> 100% free, privacy-first job search workspace and career-protection suite by Akash Sync Agent. Built for India, remote, and government job seekers.
+
+## What It Does
+- **Scam Shield**: Live RDAP domain-age and DNS MX/DMARC verification for recruiter domains, plus client-side checks for UPI fee traps, look-alike HR emails, and overseas agent fee red flags.
+- **Offer Shield**: Browser-only Indian offer letter audit (service bonds, liquidated damages, non-compete, clawbacks, original-document holds) and FY 2026-27 New vs Old Regime CTC-to-in-hand estimator. Educational awareness only — not legal advice.
+- **Government Jobs**: Live government job notices and eligibility finder covering UPSC, SSC, banking, railways, defence, and all 36 Indian States and UTs, linked directly to official notifications.
+- **Direct-ATS Workspace**: Discover real postings from direct ATS feeds and public boards, score fit against your resume, and draft tailored resumes, cover letters, outreach, and interview prep using your own free Google Gemini API key.
+- **Voice Interview Practice (Beta)**: Timed voice or text mock interviews in your browser with content and delivery feedback.
+
+## Who It Is For
+- Job seekers in India (corporate, tech, and government/PSU exams)
+- Remote candidates targeting global companies (including India export compliance kit)
+- Job seekers verifying suspicious recruiter messages or reviewing Indian offer letters
+- Direct-hire employers seeking double-opt-in candidate introductions
+
+## Pricing
+- **100% free for job seekers.** Buy me a coffee only after you get selected, finish your first day, and feel genuinely happy at your new company.
+
+## Privacy & Architecture
+- **Browser-first storage**: Resumes, tracked jobs, and optional Gemini API keys stay in your browser's local storage.
+- **Zero server PII on public tools**: Scam Shield, Offer Shield, and Government Jobs run without login. Scam Shield queries public DNS/RDAP only for the company domain you enter.
+- **Analytics**: Cookieless analytics (GoatCounter) remain blocked until explicit opt-in and respect Global Privacy Control (GPC) / Do Not Track.
+
+## Key Routes
+- Home: https://akash-sharma-job-acquisition-os.vercel.app/
+- Scam Shield: https://akash-sharma-job-acquisition-os.vercel.app/scam-shield
+- Offer Shield: https://akash-sharma-job-acquisition-os.vercel.app/offer-shield
+- Government Jobs: https://akash-sharma-job-acquisition-os.vercel.app/gov-jobs
+- Voice Interview Practice: https://akash-sharma-job-acquisition-os.vercel.app/voice-practice
+- Remote-Ready India Kit: https://akash-sharma-job-acquisition-os.vercel.app/remote-kit
+- H-1B 60-Day Sprint: https://akash-sharma-job-acquisition-os.vercel.app/h1b-sprint
+- For Employers: https://akash-sharma-job-acquisition-os.vercel.app/employers
+- Privacy & Security: https://akash-sharma-job-acquisition-os.vercel.app/privacy
+- Security & Breach Procedure: https://akash-sharma-job-acquisition-os.vercel.app/security
+- Refund Policy: https://akash-sharma-job-acquisition-os.vercel.app/refund-policy
+- Contact & Grievance Officer: https://akash-sharma-job-acquisition-os.vercel.app/contact
+- About: https://akash-sharma-job-acquisition-os.vercel.app/about

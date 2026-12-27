@@ -1,4 +1,4 @@
-import { handleAction, keyFromHeaders, ApiError } from "../../server/handlers.js";
+import { handleAction, keyFromHeaders, allowPublicAiFromHeaders, ApiError } from "../../server/handlers.js";
 import { requireUser } from "../../server/requireUser.js";
 import { aiRateLimit, checkBody, checkOrigin, clientIp } from "../../server/guard.js";
 import { sharedAiDowGuard } from "../_lib/dowGuard.js";
@@ -17,7 +17,7 @@ export default async function handler(req: any, res: any) {
       if (dow.retryAfterSec) res.setHeader?.("Retry-After", String(dow.retryAfterSec));
       throw new ApiError(dow.status, dow.message || "AI quota exceeded.", dow.code || "RATE_LIMIT");
     }
-    const out = await handleAction(String(req.query.action), req.body || {}, keyFromHeaders(req.headers));
+    const out = await handleAction(String(req.query.action), req.body || {}, keyFromHeaders(req.headers), allowPublicAiFromHeaders(req.headers));
     res.status(200).json(out);
   } catch (e: any) {
     const status = e instanceof ApiError ? e.status : 500;

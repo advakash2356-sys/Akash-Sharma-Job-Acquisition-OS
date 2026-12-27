@@ -17,7 +17,9 @@ export function lookups(company: string, website = '') {
     { label: 'MCA company master data (official)', href: 'https://www.mca.gov.in/content/mca/global/en/mca/master-data/MDS.html', tip: 'Search the name or CIN. Check status is "Active" and the address matches.' },
     { label: 'GST taxpayer search (official)', href: 'https://services.gst.gov.in/services/searchtp', tip: 'Enter the GSTIN from the offer or invoice.' },
     { label: 'EPFO establishment search (official)', href: 'https://unifiedportal-emp.epfindia.gov.in/publicPortal/no-auth/misReport/home/loadEstSearchHome', tip: 'Real employers with 20+ staff are usually registered.' },
-    { label: 'Search for complaints', href: `https://www.google.com/search?q=${q(`"${n}" fraud OR scam OR complaint`)}`, tip: 'Look for patterns, not one angry post.' },
+    n
+      ? { label: 'Search for complaints', href: `https://www.google.com/search?q=${q(`"${n}" fraud OR scam OR complaint`)}`, tip: 'Look for patterns, not one angry post.', disabled: false }
+      : { label: 'Search for complaints', href: '', tip: 'Enter a company name above first to search for complaints.', disabled: true },
     ...(website ? [{ label: 'Who owns the website domain (WHOIS)', href: `https://lookup.icann.org/en/lookup?name=${q(website.replace(/^https?:\/\//, '').split('/')[0])}`, tip: 'A domain created a few weeks ago for a "big company" is a warning sign.' }] : []),
   ];
 }

@@ -64,7 +64,7 @@ export default function GovJobs() {
         {fresh && <p className="text-sm" role="status" data-testid="gov-fresh-msg">{fresh}</p>}
         <p className="text-xs text-muted-foreground">Fill these once: they are saved in this browser, filled in when you come back, and used to pre-fill every search above (advanced search, labels and ranking).</p>
       </Card>
-      {dobInvalid(p.dob) && <p className="mb-5 text-sm text-red-700" role="alert" data-testid="gov-dob-invalid">Invalid date: date of birth must be in the past.</p>}
+      {dobInvalid(p.dob) && <p className="mb-5 text-sm text-danger" role="alert" data-testid="gov-dob-invalid">Invalid date: date of birth must be in the past.</p>}
       {p.dob && !dobInvalid(p.dob) && <Card className="mb-5 grid min-w-0 gap-3" data-testid="gov-results">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-medium">You may be eligible for {n} of {EXAMS.length}</h2><Badge tone="gold">{nl} lesser-known</Badge></div>
         <div className="flex flex-wrap gap-4 text-sm">
@@ -83,11 +83,11 @@ export default function GovJobs() {
           </div>
           <div className="mt-1 text-sm">Qualification: {e.qual}.</div>
           <div className="text-sm" data-testid="gov-pay">Pay: {e.pay ? <>{e.pay.text} <a className="text-primary underline" href={e.pay.src} target="_blank" rel="noopener noreferrer">source</a></> : <span className="text-muted-foreground">see the official notification (not yet verified here)</span>}</div>
-          {ok && <div className={upper - age <= 1 ? 'text-sm font-medium text-red-700' : 'text-sm'} data-testid="gov-radar">Deadline radar (beta): {upper - age <= 0 ? 'this is your last eligible cycle by age' : `about ${upper - age} more year${upper - age === 1 ? '' : 's'} before you cross the age limit`}, counted on this notification's date.</div>}
+          {ok && <div className={upper - age <= 1 ? 'text-sm font-medium text-danger' : 'text-sm'} data-testid="gov-radar">Deadline radar (beta): {upper - age <= 0 ? 'this is your last eligible cycle by age' : `about ${upper - age} more year${upper - age === 1 ? '' : 's'} before you cross the age limit`}, counted on this notification's date.</div>}
           {e.note && <div className="text-sm text-muted-foreground">{e.note}</div>}
           {p.esm && e.esmNote && <div className="text-sm text-muted-foreground">{e.esmNote}</div>}
-          {!ok && <ul className="mt-1 list-disc pl-5 text-sm text-red-700">{why.map((w) => <li key={w}>{w}</li>)}</ul>}
-          <div className="mt-1 flex flex-wrap gap-3 text-sm"><a className="text-primary underline" href={e.src} target="_blank" rel="noopener noreferrer">Official notification / source</a><a className="text-primary underline" href={e.site} target="_blank" rel="noopener noreferrer">Official site</a><span className="text-xs text-muted-foreground">Last verified {e.verified}{daysSince(e.verified) > STALE_DAYS && <b className="text-red-700"> · may be out of date</b>}. Check the official notice for updates.</span></div>
+          {!ok && <ul className="mt-1 list-disc pl-5 text-sm text-danger">{why.map((w) => <li key={w}>{w}</li>)}</ul>}
+          <div className="mt-1 flex flex-wrap gap-3 text-sm"><a className="text-primary underline" href={e.src} target="_blank" rel="noopener noreferrer">Official notification / source</a><a className="text-primary underline" href={e.site} target="_blank" rel="noopener noreferrer">Official site</a><span className="text-xs text-muted-foreground">Last verified {e.verified}{daysSince(e.verified) > STALE_DAYS && <b className="text-danger"> · may be out of date</b>}. Check the official notice for updates.</span></div>
         </li>)}</ul>
         {list.length === 0 && <p className="text-sm">Nothing matches these filters.</p>}
       </Card>}

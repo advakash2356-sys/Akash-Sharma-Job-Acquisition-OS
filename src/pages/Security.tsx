@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '../config/app';
 import React from 'react';
 import { Card, PageHeader } from '../components/ui';
 
@@ -9,7 +10,7 @@ export default function Security() {
       <PageHeader eyebrow="Security" title="Security and breach procedure" subtitle="How to report a problem, and what we will do if personal data is exposed. Last updated 24 October 2026." />
       <div className="grid gap-5">
         <S t="Report a vulnerability">
-          <p>Email <a className="text-primary underline" href="mailto:adv.akash2356@gmail.com?subject=Security%20report">adv.akash2356@gmail.com</a> with the subject "Security report", the steps to reproduce, and what you think is affected. Please do not access other people's data, run denial-of-service tests or publish details before we have had a reasonable chance to fix them. We will acknowledge your report as soon as we can. This is a one-person early-access project with no bug bounty. Machine-readable contact: <a className="text-primary underline" href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
+          <p>Email <a className="text-primary underline" href={`mailto:${SUPPORT_EMAIL}?subject=Security%20report`}>{SUPPORT_EMAIL}</a> with the subject "Security report", the steps to reproduce, and what you think is affected. Please do not access other people's data, run denial-of-service tests or publish details before we have had a reasonable chance to fix them. We will acknowledge your report as soon as we can. This is a one-person early-access project with no bug bounty. Machine-readable contact: <a className="text-primary underline" href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
         </S>
         <S t="What personal data we hold">
           <p>Your resume, jobs and API key stay in your browser. The owner's private Google Sheet holds sign-in details (name, email, optional mobile, device id and hint, visit dates), usage steps of signed-in users, and feedback. The <a className="text-primary underline" href="/privacy">Privacy page</a> has the full list.</p>
@@ -26,7 +27,7 @@ export default function Security() {
           <p className="text-muted-foreground">This is our procedure, not a promise that breaches cannot happen. No online service can guarantee that.</p>
         </S>
         <S t="Contact">
-          <p>Akash Sync Agent, <a className="text-primary underline" href="mailto:adv.akash2356@gmail.com">adv.akash2356@gmail.com</a>.</p>
+          <p>Akash Sync Agent, <a className="text-primary underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
         </S>
       </div>
     </>

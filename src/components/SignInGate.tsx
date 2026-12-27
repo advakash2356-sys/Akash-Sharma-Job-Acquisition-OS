@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
+import SampleWorkspacePreview from './SampleWorkspacePreview';
 import { getSession, renderGoogleButton } from '../lib/googleAuth';
 import { POLICY_VERSION } from '../config/app';
 
@@ -53,6 +54,8 @@ export default function SignInGate({ openPrivacy, openTerms, back }: { openPriva
           <li className="flex items-start gap-2"><CheckCircle2 size={14} className="mt-0.5 shrink-0 text-primary" /><span><b>Privacy-First Control:</b> your resume and API key stay in your browser; withdraw consent anytime.</span></li>
         </ul>
 
+        <SampleWorkspacePreview />
+
         <details className="mb-4 rounded-xl border border-border p-3 text-xs text-muted-foreground" data-testid="gate-consent">
           <summary className="cursor-pointer font-medium text-foreground">Itemized Data &amp; Privacy Summary (India DPDP Act, 2023 &amp; GDPR)</summary>
           <p className="mt-2">When you sign in with Google, Akash Sync Agent stores your name, email, optional mobile number (if entered), first/last visit timestamps, visit count, a random device ID with a light device hint, and your timestamped consent preferences. Your resume, jobs, and Gemini API key stay in this browser. You can withdraw consent, export your consent log, or request erasure anytime from Privacy &amp; Settings. Policy version: {CONSENT_VERSION}.</p>
@@ -65,7 +68,7 @@ export default function SignInGate({ openPrivacy, openTerms, back }: { openPriva
           </label>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm">
             <input data-testid="gate-agree" type="checkbox" required checked={acceptedTerms} onChange={(e) => { setAcceptedTerms(e.target.checked); persist(isAdult, e.target.checked, jobAlerts, b2bTalentPool); }} className="mt-0.5 h-5 w-5 shrink-0 accent-[#ff6a2b]" />
-            <span>I have read and agree to the <button type="button" onClick={(e) => { e.preventDefault(); openTerms?.(); }} className="underline text-primary">Terms</button> and <button type="button" onClick={(e) => { e.preventDefault(); openPrivacy(); }} className="underline text-primary">Privacy Notice</button>, and consent to the itemized processing above. <span className="text-xs text-muted-foreground">(Required)</span></span>
+            <span>I have read and agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline text-primary" data-testid="gate-terms-link">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="underline text-primary" data-testid="gate-privacy-link">Privacy Notice</a>, and consent to the itemized processing above. <span className="text-xs text-muted-foreground">(Required)</span></span>
           </label>
         </div>
 

@@ -16,7 +16,7 @@ import { createServer as createViteServer } from "vite";
 import { verifyGoogleIdToken } from "./server/googleAuth.js";
 import { rateLimit, searchJobs } from "./server/jobsSearch.js";
 import { findJobs } from "./server/finder.js";
-import { handleAction, keyFromHeaders, serverKeyConfigured, freeAiAvailable, ApiError } from "./server/handlers.js";
+import { handleAction, keyFromHeaders, allowPublicAiFromHeaders, serverKeyConfigured, freeAiAvailable, ApiError } from "./server/handlers.js";
 
 async function startServer() {
   const app = express();
@@ -25,7 +25,7 @@ async function startServer() {
   app.use(express.json({ limit: "5mb" }));
 
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
-  app.get("/api/gov/postings", async (_req, res) => { try { res.json(await govPostings()); } catch (e: any) { res.status(502).json({ error: e.message }); } });
+  app.get("/api/gov/postings", async (_req, res) => { try { res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600"); res.json(await govPostings()); } catch (e: any) { res.status(502).json({ error: e.message }); } });
   app.post("/api/gov/ats", (req, res) => atsHandler(req, res));
   app.get("/api/gov/shards", (req, res) => shardsHandler(req, res));
   app.get("/api/status", async (_req, res) => res.json({ serverKey: serverKeyConfigured(), freeAi: freeAiAvailable(), googleClientId: googleClientId() || null, banner: await publicBanner() }));
@@ -82,7 +82,7 @@ async function startServer() {
   app.post("/api/ai/:action", async (req, res) => {
     try {
       checkOrigin(req.headers); await requireUser(req.headers); checkBody(req.body); aiRateLimit(clientIp(req.headers, req.ip));
-      res.json(await handleAction(req.params.action, req.body || {}, keyFromHeaders(req.headers)));
+      res.json(await handleAction(req.params.action, req.body || {}, keyFromHeaders(req.headers), allowPublicAiFromHeaders(req.headers)));
     } catch (e: any) {
       res.status(e instanceof ApiError ? e.status : 500).json({ error: e.message || "Failed", code: e.code });
     }

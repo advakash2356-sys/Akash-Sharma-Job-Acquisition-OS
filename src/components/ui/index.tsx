@@ -21,7 +21,7 @@ export function Button({ variant = 'primary', size = 'md', className, ...p }: Re
 }
 
 export const Card = ({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div {...p} className={cn('rounded-[20px] glass p-5 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)]', className)} />
+  <div {...p} className={cn('rounded-[20px] glass p-5 shadow-[0_8px_30px_-12px_rgba(28,22,18,0.22)]', className)} />
 );
 
 const field = 'w-full rounded-lg border border-border bg-card-solid/60 px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-primary';
