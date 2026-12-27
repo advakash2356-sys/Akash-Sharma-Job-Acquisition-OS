@@ -735,28 +735,28 @@ export interface DashboardView {
 }
 
 const STAGE_COLORS: Record<StageKind, string> = {
-  queued: '#8C96A5',
-  applied: '#0F1E36',
-  screening: '#1D6F72',
-  interview: '#2B8A6E',
-  offer: '#B87333',
-  rejected: '#9E4B4B',
-  closed: '#B8BFC9',
+  queued: '#8c8175',
+  applied: '#b13204',
+  screening: '#8a5a00',
+  interview: '#3a2d24',
+  offer: '#c86b3c',
+  rejected: '#b42318',
+  closed: '#b8afa4',
 };
 
 const TRACK_COLORS: Record<TrackKind, string> = {
-  grounded: '#0F1E36',
-  stretch: '#1D6F72',
-  startup: '#5A6B82',
-  wildcard: '#B87333',
+  grounded: '#b13204',
+  stretch: '#8a5a00',
+  startup: '#3a2d24',
+  wildcard: '#c86b3c',
 };
 
 const SOURCE_COLORS: Record<SourceAccountKind, string> = {
-  user: '#0F1E36',
-  agent: '#1D6F72',
-  other_tool: '#5A6B82',
-  official_email: '#2B8A6E',
-  sync_email: '#B87333',
+  user: '#3a2d24',
+  agent: '#b13204',
+  other_tool: '#8a5a00',
+  official_email: '#c86b3c',
+  sync_email: '#8c8175',
 };
 
 export function applyFilters(apps: CeoApplication[], filters: DashboardFilters): CeoApplication[] {
@@ -1099,7 +1099,9 @@ export function getDashboard(
     : 'Goal: CEO-grade job search';
   const progressStr = `${verifiedApplied.length} verified applied, ${inInterviewRows.length} in interview (${responseRatePct}% response)`;
   const riskStr = biggestRisk ? `Biggest risk: ${biggestRisk.headline}` : 'No critical loopholes detected today';
-  const verdictLine = `${goalStr} · ${progressStr} · ${riskStr}.`;
+  const verdictLine = allRowApps.length === 0
+    ? 'No applications tracked yet (0 verified, 0 in interview) — grant DPDP consent and connect Gmail/MCP or log your first verified application.'
+    : `${goalStr} · ${progressStr} · ${riskStr}.`;
 
   const whatIsRunning = `${verifiedApplied.length} verified applications across ${trackSlices.length || 0} tracks (${queuedRows.length} queued, ${recentTouches.length} referral/recruiter touches this week).`;
   const howItIsRunning = responseDenom > 0
@@ -1183,85 +1185,3 @@ export function exportDashboardCsv(state: CeoDashboardState): string {
   }
   return lines.join('\n');
 }
-
-// ── Transparent Sample Preview Dataset (Pre-Consent Learning Mode) ───────────
-
-export const SAMPLE_PREVIEW_STATE: CeoDashboardState = {
-  lastSyncedAt: '2026-12-28T06:00:00.000Z',
-  syncSource: 'Sample preview dataset (not your live data)',
-  goal: {
-    targetSalaryLpa: 28,
-    salaryFloorLpa: 20,
-    responseRateTargetPct: 25,
-    dailyTargets: { grounded: 5, stretch: 3, startup: 2, wildcard: 1 },
-    weeklyScreensTarget: 4,
-    weeklyInterviewsTarget: 1,
-    workAuthConfirmed: true,
-  },
-  touches: [
-    { id: 'sample_t1', kind: 'referral', company: 'Sample Corp', contact: 'Alumni Lead', date: '2026-12-26', notes: 'Warm intro for Legal Ops role' },
-  ],
-  applications: [
-    {
-      id: 'sample_1', company: 'Acme Cloud India', role: 'Lead Commercial Contracts', location: 'Gurugram / Hybrid',
-      track: 'grounded', stage: 'interview', sourceAccount: 'agent', source: 'Official careers · 18 Dec',
-      appliedOn: '2026-12-18', lastContactOn: '2026-12-26', followUpOn: '2026-12-30', followUpsSent: 1,
-      nextStep: 'Hiring Manager Round 2 prep', nextOwner: 'recruiter', score: 86, attainability: 78,
-      salaryLpa: 26, resumeVersion: 'resume_acme_v1.pdf', link: 'https://example.com/jobs/1',
-      confirmationEvidence: 'Confirmation email 18 Dec + Interview invite 26 Dec',
-      notes: 'HM liked 7+ yrs SaaS MSA/MCSA turnaround metrics.', updatedAt: '2026-12-26T10:00:00Z',
-    },
-    {
-      id: 'sample_2', company: 'Northstar FinTech', role: 'Head of Legal Operations', location: 'Bengaluru / Remote',
-      track: 'stretch', stage: 'screening', sourceAccount: 'sync_email', source: 'Referral · 20 Dec',
-      appliedOn: '2026-12-20', lastContactOn: '2026-12-25', followUpOn: '2026-12-29', followUpsSent: 0,
-      nextStep: 'Complete recruiter screen call', nextOwner: 'recruiter', score: 82, attainability: 52,
-      salaryLpa: 48, resumeVersion: 'resume_northstar_v2.pdf', link: 'https://example.com/jobs/2',
-      confirmationEvidence: 'Recruiter email reply 25 Dec',
-      notes: 'Stretch bet — strong GCC process architecture match.', updatedAt: '2026-12-25T14:00:00Z',
-    },
-    {
-      id: 'sample_3', company: 'Kestrel AI Labs', role: 'Deal Desk & Privacy Ops Manager', location: 'Remote (US Shift)',
-      track: 'wildcard', stage: 'applied', sourceAccount: 'agent', source: 'Greenhouse · 22 Dec',
-      appliedOn: '2026-12-22', lastContactOn: '2026-12-22', followUpOn: '2026-12-26', followUpsSent: 0,
-      nextStep: 'Send Day 4 personalised follow-up', nextOwner: 'agent', score: 74, attainability: 72,
-      salaryLpa: 32, resumeVersion: 'resume_kestrel_v1.pdf', link: 'https://example.com/jobs/3',
-      confirmationEvidence: 'Greenhouse confirmation email 22 Dec',
-      notes: 'Wildcard fit: combines contract SLA governance + privacy ops.', updatedAt: '2026-12-22T09:00:00Z',
-    },
-    {
-      id: 'sample_4', company: 'Vanguard SaaS Global', role: 'Senior CLM Specialist', location: 'Noida / Hybrid',
-      track: 'grounded', stage: 'applied', sourceAccount: 'user', source: 'Official portal · 15 Dec',
-      appliedOn: '2026-12-15', lastContactOn: '2026-12-19', followUpOn: '2026-12-25', followUpsSent: 1,
-      nextStep: 'Day 10 final follow-up, then stop', nextOwner: 'agent', score: 79, attainability: 84,
-      salaryLpa: 24, resumeVersion: 'resume_vanguard_v1.pdf', link: 'https://example.com/jobs/4',
-      confirmationEvidence: 'Workday confirmation screen 15 Dec',
-      notes: 'Day 4 follow-up sent 19 Dec; no reply yet.', updatedAt: '2026-12-19T11:00:00Z',
-    },
-    {
-      id: 'sample_5', company: 'OrbitPay Startup', role: 'Commercial Counsel', location: 'Mumbai / Remote',
-      track: 'startup', stage: 'rejected', sourceAccount: 'other_tool', source: 'Wellfound · 10 Dec',
-      appliedOn: '2026-12-10', lastContactOn: '2026-12-17', followUpsSent: 1,
-      nextStep: 'Closed — capture feedback', nextOwner: 'user', score: 58, attainability: 68,
-      salaryLpa: 22, resumeVersion: 'resume_orbit_v1.pdf', link: 'https://example.com/jobs/5',
-      confirmationEvidence: 'Confirmation 10 Dec; rejection email 17 Dec',
-      notes: 'Wanted RBI NBFC regulatory litigation background.', updatedAt: '2026-12-17T16:00:00Z',
-    },
-    {
-      id: 'sample_6', company: 'Meridian Global GCC', role: 'Procurement & Vendor TPRM Lead', location: 'Gurugram',
-      track: 'grounded', stage: 'queued', sourceAccount: 'user', source: 'Workday · 27 Dec',
-      nextStep: 'Complete portal OTP & CAPTCHA to submit', nextOwner: 'user', score: 72, attainability: 66,
-      salaryLpa: 25, link: 'https://example.com/jobs/6',
-      userActionRequired: 'captcha',
-      notes: 'Queued only — not counted in applied or response rate until confirmed.', updatedAt: '2026-12-27T18:00:00Z',
-    },
-    {
-      id: 'sample_7', company: 'Helios Enterprise', role: 'VP Legal Ops (APAC)', location: 'Singapore / Remote',
-      track: 'stretch', stage: 'applied', sourceAccount: 'official_email', source: 'Direct outreach · 21 Dec',
-      appliedOn: '2026-12-21', lastContactOn: '2026-12-21', followUpOn: '2026-12-25', followUpsSent: 0,
-      nextStep: 'Follow up with APAC hiring lead', nextOwner: 'agent', score: 52, attainability: 42,
-      salaryLpa: 60, confirmationEvidence: 'Email acknowledgement 21 Dec',
-      notes: 'Watch quadrant — keep light touch.', updatedAt: '2026-12-21T12:00:00Z',
-    },
-  ],
-};

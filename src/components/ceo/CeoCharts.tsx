@@ -1,9 +1,10 @@
-// Analyst-report SVG visuals for CEO Brief + COO Operations.
-// Deep navy (#0F1E36), calm teal accent (#1D6F72), warm greys, hairlines, tabular-nums.
+// Native JobOS Momentum-themed SVG visuals for CEO Brief + COO Operations.
+// Warm parchment / espresso ink / ember terracotta (#b13204) / brass-gold (#8a5a00), Instrument Serif + Geist Mono.
 // Zero inline HTML style={{}} attributes (100% strict CSP style-src 'self' compliant).
-// Akash Sync Agent.
+// Honest 0-state rendering whenever no live applications are tracked. Akash Sync Agent.
 
 import React from 'react';
+import { Card } from '../ui';
 import type {
   CategoryTargetRow,
   FunnelStep,
@@ -55,20 +56,23 @@ export function SmallPieChart({
   });
 
   return (
-    <section className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
+    <Card className="flex flex-col justify-between">
       <div>
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          {title} · <span className="tabular-nums">n={total}</span>
+        <div className="label text-muted-foreground">
+          {title} · <span className="font-mono tabular-nums">n={total}</span>
         </div>
-        <h3 className="mt-1 text-sm font-semibold leading-snug text-[#0F1E36] dark:text-slate-100">
+        <h3 className="mt-1.5 text-sm font-medium leading-snug text-foreground">
           {headline}
         </h3>
       </div>
 
       {total === 0 ? (
-        <div className="my-6 text-center text-xs text-slate-500">No rows in current filter</div>
+        <div className="my-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-6 text-center">
+          <span className="font-mono text-2xl font-medium tabular-nums text-muted-foreground">0</span>
+          <span className="mt-1 text-xs text-muted-foreground">No verified records yet</span>
+        </div>
       ) : (
-        <div className="my-3 flex items-center gap-3">
+        <div className="my-4 flex items-center gap-3">
           <svg viewBox="0 0 120 120" className="h-28 w-28 shrink-0" role="img" aria-label={`${title}: ${headline}`}>
             {computed.map((s) => {
               const labelPos = polarToCartesian(60, 60, 36, s.mid);
@@ -78,14 +82,14 @@ export function SmallPieChart({
                   onClick={() => onSelect?.(s.key)}
                   className={onSelect ? 'cursor-pointer transition-opacity hover:opacity-85' : ''}
                 >
-                  <path d={slicePath(60, 60, 54, s.start, s.end)} fill={s.color} stroke="#ffffff" strokeWidth="1.5" />
+                  <path d={slicePath(60, 60, 54, s.start, s.end)} fill={s.color} stroke="var(--card-solid)" strokeWidth="1.5" />
                   {s.pct >= 14 && (
                     <text
                       x={labelPos.x}
                       y={labelPos.y}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fill="#ffffff"
+                      fill="#fffcf6"
                       fontSize="9"
                       fontWeight="700"
                     >
@@ -95,29 +99,28 @@ export function SmallPieChart({
                 </g>
               );
             })}
-            <circle cx="60" cy="60" r="19" fill="#ffffff" className="dark:fill-slate-900" />
-            <text x="60" y="60" textAnchor="middle" dominantBaseline="central" fontSize="10" fontWeight="700" fill="#0F1E36" className="dark:fill-slate-100">
+            <circle cx="60" cy="60" r="19" fill="var(--card-solid)" />
+            <text x="60" y="60" textAnchor="middle" dominantBaseline="central" fontSize="10" fontWeight="700" fill="var(--foreground)">
               n={total}
             </text>
           </svg>
 
-          {/* Direct data labels beside chart — tap-through to COO slice */}
           <ul className="min-w-0 flex-1 space-y-1.5 text-xs">
             {computed.slice(0, 5).map((s) => (
               <li key={s.key}>
                 <button
                   type="button"
                   onClick={() => onSelect?.(s.key)}
-                  className="flex min-h-[28px] w-full items-center justify-between gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="flex min-h-[28px] w-full items-center justify-between gap-2 rounded-lg px-2 py-0.5 text-left hover:bg-muted cursor-pointer"
                 >
-                  <span className="flex min-w-0 items-center gap-1.5 truncate font-medium text-slate-800 dark:text-slate-200">
+                  <span className="flex min-w-0 items-center gap-1.5 truncate font-medium text-foreground">
                     <svg width="10" height="10" viewBox="0 0 10 10" className="shrink-0" aria-hidden="true">
                       <rect width="10" height="10" rx="2" fill={s.color} />
                     </svg>
                     <span className="truncate">{s.label}</span>
                   </span>
-                  <span className="shrink-0 tabular-nums font-semibold text-[#0F1E36] dark:text-slate-100">
-                    {s.pct}% <span className="font-normal text-slate-500">({s.count}/{total})</span>
+                  <span className="shrink-0 font-mono tabular-nums font-medium text-foreground">
+                    {s.pct}% <span className="text-muted-foreground">({s.count}/{total})</span>
                   </span>
                 </button>
               </li>
@@ -126,10 +129,10 @@ export function SmallPieChart({
         </div>
       )}
 
-      <p className="border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+      <p className="border-t border-border pt-2.5 text-[11px] text-muted-foreground">
         {footnote}
       </p>
-    </section>
+    </Card>
   );
 }
 
@@ -152,27 +155,26 @@ export function FitAttainabilityMatrix({
   onSelectPoint?: (id: string) => void;
   onSelectQuadrant?: (q: QuadrantId) => void;
 }) {
-  // Chart inner box: x 46..390 (Attainability 0..100), y 20..220 (Fit 100..0)
   const mapX = (att: number) => 46 + (Math.min(100, Math.max(0, att)) / 100) * 344;
   const mapY = (fit: number) => 220 - (Math.min(100, Math.max(0, fit)) / 100) * 200;
   const midX = mapX(60);
   const midY = mapY(65);
 
   const dotColor = (q: QuadrantId) => {
-    if (q === 'pursue_now') return '#1D6F72';
-    if (q === 'quick_wins') return '#2B8A6E';
-    if (q === 'stretch_bets') return '#0F1E36';
-    return '#8C96A5';
+    if (q === 'pursue_now') return '#b13204';
+    if (q === 'quick_wins') return '#8a5a00';
+    if (q === 'stretch_bets') return '#3a2d24';
+    return '#8c8175';
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
+    <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            {title} · <span className="tabular-nums">n={points.length} scored</span>
+          <div className="label text-muted-foreground">
+            {title} · <span className="font-mono tabular-nums">n={points.length} scored</span>
           </div>
-          <h3 className="mt-1 text-base font-semibold text-[#0F1E36] dark:text-slate-100">{headline}</h3>
+          <h3 className="mt-1.5 text-base font-medium text-foreground">{headline}</h3>
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs">
           {([
@@ -185,7 +187,7 @@ export function FitAttainabilityMatrix({
               key={qid}
               type="button"
               onClick={() => onSelectQuadrant?.(qid)}
-              className="min-h-[32px] rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-[#1D6F72] hover:text-[#1D6F72] dark:border-slate-700 dark:text-slate-300 cursor-pointer tabular-nums"
+              className="min-h-[32px] rounded-full border border-border bg-card-solid px-3 py-1 text-xs font-medium text-foreground hover:border-primary hover:text-primary cursor-pointer font-mono tabular-nums"
             >
               {lbl}: {cnt}
             </button>
@@ -193,75 +195,74 @@ export function FitAttainabilityMatrix({
         </div>
       </div>
 
-      <div className="mt-3 overflow-x-auto">
-        <svg viewBox="0 0 420 252" className="w-full min-w-[320px] max-h-[290px]" role="img" aria-label={`${title}: ${headline}`}>
-          {/* Quadrant fills */}
-          <rect x={midX} y={20} width={390 - midX} height={midY - 20} fill="#1D6F72" fillOpacity="0.08" />
-          <rect x={46} y={20} width={midX - 46} height={midY - 20} fill="#0F1E36" fillOpacity="0.04" />
-          <rect x={midX} y={midY} width={390 - midX} height={220 - midY} fill="#2B8A6E" fillOpacity="0.05" />
-          <rect x={46} y={midY} width={midX - 46} height={220 - midY} fill="#94A3B8" fillOpacity="0.06" />
+      {points.length === 0 ? (
+        <div className="my-5 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-10 text-center">
+          <span className="font-mono text-3xl font-medium tabular-nums text-muted-foreground">0</span>
+          <p className="mt-1 text-xs text-muted-foreground">
+            0 scored roles plotted — connect Gmail/MCP or log a verified application with Fit &amp; Attainability scores.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <svg viewBox="0 0 420 252" className="w-full min-w-[320px] max-h-[290px]" role="img" aria-label={`${title}: ${headline}`}>
+            <rect x={midX} y={20} width={390 - midX} height={midY - 20} fill="#b13204" fillOpacity="0.08" />
+            <rect x={46} y={20} width={midX - 46} height={midY - 20} fill="#3a2d24" fillOpacity="0.05" />
+            <rect x={midX} y={midY} width={390 - midX} height={220 - midY} fill="#8a5a00" fillOpacity="0.07" />
+            <rect x={46} y={midY} width={midX - 46} height={220 - midY} fill="#8c8175" fillOpacity="0.06" />
 
-          {/* Outer border & hairlines */}
-          <rect x="46" y="20" width="344" height="200" fill="none" stroke="#CBD5E1" strokeWidth="1" />
-          <line x1={midX} y1="20" x2={midX} y2="220" stroke="#94A3B8" strokeWidth="1" strokeDasharray="4 3" />
-          <line x1="46" y1={midY} x2="390" y2={midY} stroke="#94A3B8" strokeWidth="1" strokeDasharray="4 3" />
+            <rect x="46" y="20" width="344" height="200" fill="none" stroke="var(--border)" strokeWidth="1" />
+            <line x1={midX} y1="20" x2={midX} y2="220" stroke="var(--muted-foreground)" strokeOpacity="0.45" strokeWidth="1" strokeDasharray="4 3" />
+            <line x1="46" y1={midY} x2="390" y2={midY} stroke="var(--muted-foreground)" strokeOpacity="0.45" strokeWidth="1" strokeDasharray="4 3" />
 
-          {/* Direct quadrant labels */}
-          <text x={384} y={34} textAnchor="end" fontSize="9.5" fontWeight="700" fill="#1D6F72">
-            {labels.pursue.toUpperCase()} (n={quadrantCounts.pursue_now})
-          </text>
-          <text x={52} y={34} textAnchor="start" fontSize="9.5" fontWeight="700" fill="#0F1E36">
-            {labels.stretch.toUpperCase()} (n={quadrantCounts.stretch_bets})
-          </text>
-          <text x={384} y={213} textAnchor="end" fontSize="9.5" fontWeight="700" fill="#2B8A6E">
-            {labels.quick.toUpperCase()} (n={quadrantCounts.quick_wins})
-          </text>
-          <text x={52} y={213} textAnchor="start" fontSize="9.5" fontWeight="700" fill="#64748B">
-            {labels.watch.toUpperCase()} (n={quadrantCounts.watch})
-          </text>
+            <text x={384} y={34} textAnchor="end" fontSize="9.5" fontWeight="700" fill="var(--primary)">
+              {labels.pursue.toUpperCase()} (n={quadrantCounts.pursue_now})
+            </text>
+            <text x={52} y={34} textAnchor="start" fontSize="9.5" fontWeight="700" fill="var(--foreground)">
+              {labels.stretch.toUpperCase()} (n={quadrantCounts.stretch_bets})
+            </text>
+            <text x={384} y={213} textAnchor="end" fontSize="9.5" fontWeight="700" fill="var(--gold)">
+              {labels.quick.toUpperCase()} (n={quadrantCounts.quick_wins})
+            </text>
+            <text x={52} y={213} textAnchor="start" fontSize="9.5" fontWeight="700" fill="var(--muted-foreground)">
+              {labels.watch.toUpperCase()} (n={quadrantCounts.watch})
+            </text>
 
-          {/* Axis labels */}
-          <text x="218" y="244" textAnchor="middle" fontSize="10" fontWeight="600" fill="#475569">
-            Attainability Score (0 → 100)
-          </text>
-          <text x="14" y="120" textAnchor="middle" fontSize="10" fontWeight="600" fill="#475569" transform="rotate(-90 14 120)">
-            Role Fit Score (0 → 100)
-          </text>
+            <text x="218" y="244" textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--muted-foreground)">
+              Attainability Score (0 → 100)
+            </text>
+            <text x="14" y="120" textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--muted-foreground)" transform="rotate(-90 14 120)">
+              Role Fit Score (0 → 100)
+            </text>
 
-          {/* Plotted points with direct company labels */}
-          {points.map((pt) => {
-            const cx = mapX(pt.attainability);
-            const cy = mapY(pt.score);
-            const shortCo = pt.company.length > 14 ? pt.company.slice(0, 13) + '…' : pt.company;
-            return (
-              <g
-                key={pt.id}
-                onClick={() => onSelectPoint?.(pt.id)}
-                className="cursor-pointer"
-              >
-                <circle cx={cx} cy={cy} r="6.5" fill={dotColor(pt.quadrant)} stroke="#ffffff" strokeWidth="1.5" />
-                <text
-                  x={cx > 315 ? cx - 9 : cx + 9}
-                  y={cy + 3}
-                  textAnchor={cx > 315 ? 'end' : 'start'}
-                  fontSize="8.5"
-                  fontWeight="600"
-                  fill="#0F1E36"
-                  className="dark:fill-slate-200"
-                >
-                  {shortCo}
-                </text>
-                <title>{pt.company} — {pt.role} (Fit {pt.score}, Attainability {pt.attainability})</title>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+            {points.map((pt) => {
+              const cx = mapX(pt.attainability);
+              const cy = mapY(pt.score);
+              const shortCo = pt.company.length > 14 ? pt.company.slice(0, 13) + '…' : pt.company;
+              return (
+                <g key={pt.id} onClick={() => onSelectPoint?.(pt.id)} className="cursor-pointer">
+                  <circle cx={cx} cy={cy} r="6.5" fill={dotColor(pt.quadrant)} stroke="var(--card-solid)" strokeWidth="1.5" />
+                  <text
+                    x={cx > 315 ? cx - 9 : cx + 9}
+                    y={cy + 3}
+                    textAnchor={cx > 315 ? 'end' : 'start'}
+                    fontSize="8.5"
+                    fontWeight="600"
+                    fill="var(--foreground)"
+                  >
+                    {shortCo}
+                  </text>
+                  <title>{pt.company} — {pt.role} (Fit {pt.score}, Attainability {pt.attainability})</title>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      )}
 
-      <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+      <p className="mt-3 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
         {footnote}
       </p>
-    </section>
+    </Card>
   );
 }
 
@@ -278,11 +279,11 @@ export function FunnelChart({
 }) {
   const max = Math.max(1, ...steps.map((s) => s.count));
   const stageColors: Record<FunnelStep['stage'], string> = {
-    queued: '#64748B',
-    applied: '#0F1E36',
-    screening: '#1D6F72',
-    interview: '#2B8A6E',
-    offer: '#B87333',
+    queued: '#8c8175',
+    applied: '#b13204',
+    screening: '#8a5a00',
+    interview: '#3a2d24',
+    offer: '#c86b3c',
   };
   const labels: Record<FunnelStep['stage'], string> = {
     queued: 'Queued / Total',
@@ -295,36 +296,36 @@ export function FunnelChart({
   const interviews = steps.find((s) => s.stage === 'interview')?.count || 0;
   const headline = applied > 0
     ? `${Math.round((interviews / applied) * 100)}% of verified applications reached interview (n=${interviews}/${applied})`
-    : 'Record confirmed applications to populate your conversion funnel';
+    : '0 verified applications in funnel yet';
 
   return (
-    <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{title}</div>
-      <h4 className="mt-1 text-sm font-semibold text-[#0F1E36] dark:text-slate-100">{headline}</h4>
+    <Card>
+      <div className="label text-muted-foreground">{title}</div>
+      <h4 className="mt-1.5 text-sm font-medium text-foreground">{headline}</h4>
       <div className="mt-3 space-y-2">
         {steps.map((s) => {
-          const barW = Math.max(8, Math.round((s.count / max) * 220));
+          const barW = s.count === 0 ? 0 : Math.max(8, Math.round((s.count / max) * 220));
           return (
             <button
               key={s.stage}
               type="button"
               onClick={() => onSelectStage?.(s.stage)}
-              className="flex min-h-[36px] w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+              className="flex min-h-[36px] w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-muted cursor-pointer"
             >
-              <span className="w-28 shrink-0 text-xs font-medium text-slate-700 dark:text-slate-300">{labels[s.stage]}</span>
-              <svg viewBox="0 0 240 18" className="h-4 flex-1" aria-hidden="true">
-                <rect x="0" y="2" width="240" height="14" rx="4" fill="#F1F5F9" />
-                <rect x="0" y="2" width={barW} height="14" rx="4" fill={stageColors[s.stage]} />
+              <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">{labels[s.stage]}</span>
+              <svg viewBox="0 0 240 18" className="h-4 flex-1 text-foreground" aria-hidden="true">
+                <rect x="0" y="2" width="240" height="14" rx="4" fill="currentColor" fillOpacity="0.08" />
+                {barW > 0 && <rect x="0" y="2" width={barW} height="14" rx="4" fill={stageColors[s.stage]} />}
               </svg>
-              <span className="w-24 shrink-0 text-right text-xs font-semibold tabular-nums text-[#0F1E36] dark:text-slate-100">
-                n={s.count} {s.conversionPct !== null ? <span className="font-normal text-slate-500">({s.conversionPct}%)</span> : ''}
+              <span className="w-24 shrink-0 text-right font-mono text-xs font-medium tabular-nums text-foreground">
+                n={s.count} {s.conversionPct !== null ? <span className="text-muted-foreground">({s.conversionPct}%)</span> : ''}
               </span>
             </button>
           );
         })}
       </div>
-      <p className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800">{footnote}</p>
-    </section>
+      <p className="mt-3 border-t border-border pt-2.5 text-[11px] text-muted-foreground">{footnote}</p>
+    </Card>
   );
 }
 
@@ -341,38 +342,40 @@ export function CategoryTargetBars({
 }) {
   const totalActual = rows.reduce((s, r) => s + r.actual, 0);
   const totalWeekly = rows.reduce((s, r) => s + r.weeklyTarget, 0);
-  const headline = `${totalActual} tracked vs ${totalWeekly}/week plan (${totalWeekly > 0 ? Math.round((totalActual / totalWeekly) * 100) : 0}% of weekly target)`;
+  const headline = totalActual === 0
+    ? `0 tracked vs ${totalWeekly}/week plan (0%)`
+    : `${totalActual} tracked vs ${totalWeekly}/week plan (${totalWeekly > 0 ? Math.round((totalActual / totalWeekly) * 100) : 0}% of weekly target)`;
 
   return (
-    <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{title}</div>
-      <h4 className="mt-1 text-sm font-semibold text-[#0F1E36] dark:text-slate-100">{headline}</h4>
+    <Card>
+      <div className="label text-muted-foreground">{title}</div>
+      <h4 className="mt-1.5 text-sm font-medium text-foreground">{headline}</h4>
       <div className="mt-3 space-y-2.5">
         {rows.map((r) => {
-          const barW = Math.max(4, Math.round((r.pctOfWeekly / 100) * 220));
+          const barW = r.actual === 0 ? 0 : Math.max(6, Math.round((r.pctOfWeekly / 100) * 220));
           return (
             <button
               key={r.track}
               type="button"
               onClick={() => onSelectTrack?.(r.track)}
-              className="flex min-h-[36px] w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+              className="flex min-h-[36px] w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-muted cursor-pointer"
             >
-              <span className="w-24 shrink-0 text-xs font-medium capitalize text-slate-700 dark:text-slate-300">
-                {r.track} <span className="text-slate-400">({r.dailyTarget}/d)</span>
+              <span className="w-24 shrink-0 text-xs font-medium capitalize text-muted-foreground">
+                {r.track} <span className="opacity-70">({r.dailyTarget}/d)</span>
               </span>
-              <svg viewBox="0 0 240 16" className="h-4 flex-1" aria-hidden="true">
-                <rect x="0" y="2" width="240" height="12" rx="4" fill="#F1F5F9" />
-                <rect x="0" y="2" width={barW} height="12" rx="4" fill="#1D6F72" />
+              <svg viewBox="0 0 240 16" className="h-4 flex-1 text-foreground" aria-hidden="true">
+                <rect x="0" y="2" width="240" height="12" rx="4" fill="currentColor" fillOpacity="0.08" />
+                {barW > 0 && <rect x="0" y="2" width={barW} height="12" rx="4" fill="var(--primary)" />}
               </svg>
-              <span className="w-24 shrink-0 text-right text-xs font-semibold tabular-nums text-[#0F1E36] dark:text-slate-100">
-                {r.actual}/{r.weeklyTarget} <span className="font-normal text-slate-500">({r.pctOfWeekly}%)</span>
+              <span className="w-24 shrink-0 text-right font-mono text-xs font-medium tabular-nums text-foreground">
+                {r.actual}/{r.weeklyTarget} <span className="text-muted-foreground">({r.pctOfWeekly}%)</span>
               </span>
             </button>
           );
         })}
       </div>
-      <p className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800">{footnote}</p>
-    </section>
+      <p className="mt-3 border-t border-border pt-2.5 text-[11px] text-muted-foreground">{footnote}</p>
+    </Card>
   );
 }
 
@@ -391,43 +394,43 @@ export function WeeklyTrendChart({
   const headline = `Last 6 weeks: ${totalApps} verified applications and ${totalResps} responses`;
 
   return (
-    <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{title}</div>
-      <h4 className="mt-1 text-sm font-semibold text-[#0F1E36] dark:text-slate-100">{headline}</h4>
+    <Card>
+      <div className="label text-muted-foreground">{title}</div>
+      <h4 className="mt-1.5 text-sm font-medium text-foreground">{headline}</h4>
       <svg viewBox="0 0 360 135" className="mt-3 w-full max-h-[155px]" role="img" aria-label={`${title}: ${headline}`}>
-        <line x1="20" y1="108" x2="345" y2="108" stroke="#CBD5E1" strokeWidth="1" />
+        <line x1="20" y1="108" x2="345" y2="108" stroke="var(--border)" strokeWidth="1" />
         {points.map((p, idx) => {
           const x = 32 + idx * 52;
-          const appH = Math.round((p.applications / maxVal) * 80);
-          const respH = Math.round((p.responses / maxVal) * 80);
+          const appH = p.applications === 0 ? 0 : Math.max(3, Math.round((p.applications / maxVal) * 80));
+          const respH = p.responses === 0 ? 0 : Math.max(3, Math.round((p.responses / maxVal) * 80));
           return (
             <g key={p.weekStart}>
-              <rect x={x} y={108 - appH} width="16" height={Math.max(2, appH)} rx="2" fill="#0F1E36" />
-              <text x={x + 8} y={104 - appH} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#0F1E36">
+              {appH > 0 && <rect x={x} y={108 - appH} width="16" height={appH} rx="2" fill="var(--primary)" />}
+              <text x={x + 8} y={104 - appH} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="var(--foreground)">
                 {p.applications}
               </text>
-              <rect x={x + 19} y={108 - respH} width="16" height={Math.max(2, respH)} rx="2" fill="#1D6F72" />
-              <text x={x + 27} y={104 - respH} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#1D6F72">
+              {respH > 0 && <rect x={x + 19} y={108 - respH} width="16" height={respH} rx="2" fill="var(--gold)" />}
+              <text x={x + 27} y={104 - respH} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="var(--gold)">
                 {p.responses}
               </text>
-              <text x={x + 17} y="124" textAnchor="middle" fontSize="8.5" fill="#64748B">
+              <text x={x + 17} y="124" textAnchor="middle" fontSize="8.5" fill="var(--muted-foreground)">
                 {p.weekLabel}
               </text>
             </g>
           );
         })}
       </svg>
-      <div className="mt-1 flex items-center gap-4 text-[11px] text-slate-600 dark:text-slate-400">
+      <div className="mt-1 flex items-center gap-4 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="#0F1E36" /></svg>
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="var(--primary)" /></svg>
           Verified Applied
         </span>
         <span className="flex items-center gap-1.5">
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="#1D6F72" /></svg>
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="var(--gold)" /></svg>
           Responses
         </span>
       </div>
-      <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800">{footnote}</p>
-    </section>
+      <p className="mt-2.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">{footnote}</p>
+    </Card>
   );
 }

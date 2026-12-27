@@ -1,10 +1,10 @@
 // DPDP Act 2023 & DPDP Rules 2025 Consent & One-Click Withdrawal Modal.
-// Bilingual (English + Hindi), unbundled opt-in toggles (never pre-checked), audit log, export & erasure.
+// Native JobOS Momentum styling, bilingual (EN/HI), unbundled opt-in toggles, live DB erasure & audit log.
 // Akash Sync Agent.
 
 import React, { useState } from 'react';
 import { ShieldCheck, Trash2, Download, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
-import { Dialog, Button } from '../ui';
+import { Badge, Button, Dialog } from '../ui';
 import {
   exportDpdpAuditJson,
   type DpdpConsentState,
@@ -76,19 +76,18 @@ export function DpdpConsentModal({
   return (
     <Dialog open={open} onClose={onClose} title={strings.dpdpTitle} wide>
       <div className="space-y-5">
-        <div className="rounded-xl border border-[#1D6F72]/30 bg-[#1D6F72]/5 p-4 text-sm text-slate-800 dark:text-slate-200">
+        <div className="rounded-2xl border border-primary/25 bg-accent p-4 text-sm text-foreground">
           <div className="flex items-start gap-2.5">
-            <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[#1D6F72]" />
+            <ShieldCheck size={18} className="mt-0.5 shrink-0 text-primary" />
             <div>
-              <p className="font-semibold text-[#0F1E36] dark:text-slate-100">
+              <p className="font-medium text-foreground">
                 {lang === 'hi' ? 'स्पष्ट, स्वैच्छिक और अलग-अलग सहमति (DPDP अधिनियम 2023 व नियम 2025)' : 'Free, Specific, Informed & Unbundled Consent (DPDP Act 2023 & Rules 2025)'}
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{strings.dpdpNotice}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{strings.dpdpNotice}</p>
             </div>
           </div>
         </div>
 
-        {/* Three unbundled, opt-in-only toggles */}
         <div className="space-y-3">
           {purposes.map((p) => {
             const active = consent.purposes[p.key].given;
@@ -96,26 +95,28 @@ export function DpdpConsentModal({
             return (
               <label
                 key={p.key}
-                className="flex min-h-[56px] cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5 hover:border-[#1D6F72]/60 dark:border-slate-700"
+                className="flex min-h-[56px] cursor-pointer items-start gap-3 rounded-2xl border border-border bg-card-solid p-4 hover:border-primary/60"
               >
                 <input
                   type="checkbox"
                   checked={active}
                   disabled={busy}
                   onChange={(e) => void handleToggle(p.key, e.target.checked)}
-                  className="mt-1 h-5 w-5 shrink-0 accent-[#1D6F72] cursor-pointer"
+                  className="mt-1 h-5 w-5 shrink-0 accent-primary cursor-pointer"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[#0F1E36] dark:text-slate-100">{p.title}</span>
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${active ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>
-                      {active ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                      {active ? (lang === 'hi' ? 'सहमति दी गई' : 'Granted') : (lang === 'hi' ? 'बंद (डिफ़ॉल्ट)' : 'Off (opt-in)')}
-                    </span>
+                    <span className="text-sm font-medium text-foreground">{p.title}</span>
+                    <Badge tone={active ? 'primary' : 'muted'}>
+                      <span className="inline-flex items-center gap-1">
+                        {active ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                        {active ? (lang === 'hi' ? 'सहमति दी गई' : 'Granted') : (lang === 'hi' ? 'बंद (डिफ़ॉल्ट)' : 'Off (opt-in)')}
+                      </span>
+                    </Badge>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{p.desc}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{p.desc}</p>
                   {updatedAt && (
-                    <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                    <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
                       Updated: {new Date(updatedAt).toLocaleString()}
                     </p>
                   )}
@@ -125,15 +126,14 @@ export function DpdpConsentModal({
           })}
         </div>
 
-        {/* One-Click Withdrawal, Export & Permanent Erasure */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="rounded-2xl border border-border bg-muted p-4">
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
               disabled={busy}
               onClick={() => void handleWithdrawAll()}
-              className="min-h-[44px] border-amber-500 text-amber-800 hover:bg-amber-50 dark:text-amber-300"
+              className="min-h-[44px] border-gold text-gold"
             >
               <AlertTriangle size={15} /> {strings.dpdpWithdrawAll}
             </Button>
@@ -148,14 +148,14 @@ export function DpdpConsentModal({
                 size="sm"
                 variant="outline"
                 onClick={() => setConfirmErase(true)}
-                className="min-h-[44px] border-red-400 text-red-700 hover:bg-red-50 dark:text-red-300"
+                className="min-h-[44px] border-danger text-danger"
               >
                 <Trash2 size={15} /> {strings.dpdpEraseAll}
               </Button>
             ) : (
-              <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 dark:bg-red-950/40">
-                <span className="text-xs font-medium text-red-800 dark:text-red-200">
-                  {lang === 'hi' ? 'क्या आप सारा डेटा स्थायी रूप से मिटाना चाहते हैं?' : 'Confirm permanent erasure?'}
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-danger bg-card-solid px-3 py-1.5">
+                <span className="text-xs font-medium text-danger">
+                  {lang === 'hi' ? 'क्या आप लाइव डेटाबेस से सारा डेटा मिटाना चाहते हैं?' : 'Confirm permanent database erasure?'}
                 </span>
                 <Button size="sm" variant="primary" disabled={busy} onClick={() => void handleErase()}>
                   {lang === 'hi' ? 'हाँ, मिटाएं' : 'Yes, Erase'}
@@ -168,26 +168,25 @@ export function DpdpConsentModal({
           </div>
         </div>
 
-        {/* Timestamped Immutable Consent Audit Log */}
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <h4 className="label text-muted-foreground">
               {strings.dpdpAuditTitle} ({consent.auditLog.length})
             </h4>
-            <button type="button" onClick={downloadAudit} className="text-xs font-medium text-[#1D6F72] hover:underline cursor-pointer">
+            <button type="button" onClick={downloadAudit} className="text-xs font-medium text-primary hover:underline cursor-pointer">
               Download Audit JSON
             </button>
           </div>
           {consent.auditLog.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-700">
-              No consent events recorded yet. Every grant, withdrawal, and erasure is logged here with a UTC timestamp.
+            <p className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+              No consent events recorded yet. Every grant, withdrawal, and erasure is logged here and signed with a UTC timestamp.
             </p>
           ) : (
-            <ul className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-2.5 text-xs dark:border-slate-800">
+            <ul className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-border bg-card-solid p-3 text-xs">
               {consent.auditLog.map((e) => (
-                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5 last:border-none last:pb-0 dark:border-slate-800">
-                  <span className="font-medium text-slate-800 dark:text-slate-200">{e.summary}</span>
-                  <span className="tabular-nums text-[11px] text-slate-500">{new Date(e.at).toLocaleString()}</span>
+                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-1.5 last:border-none last:pb-0">
+                  <span className="font-medium text-foreground">{e.summary}</span>
+                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{new Date(e.at).toLocaleString()}</span>
                 </li>
               ))}
             </ul>
