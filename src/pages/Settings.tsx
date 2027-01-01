@@ -8,6 +8,7 @@ import AccountCard from '../components/AccountCard';
 import { useApp } from '../lib/state';
 import DeleteDataButton from '../components/DeleteDataButton';
 import { ConsentBoxes } from '../components/ConsentBoxes';
+import { getUserApiKey } from '../lib/userApiKey';
 
 export default function SettingsPage() {
   const [showH1b, setShowH1b] = useState<boolean>(() => { try { return localStorage.getItem('jaos_show_h1b') === '1'; } catch { return false; } });
@@ -17,12 +18,26 @@ export default function SettingsPage() {
     window.dispatchEvent(new Event('jaos-pref-change'));
   };
   const { profile, setProfile, user } = useApp();
+  const [advOpen, setAdvOpen] = useState<boolean>(() => Boolean(getUserApiKey()));
   return (
     <>
       <PageHeader eyebrow="Account" title="Settings" subtitle="Your free API key, your account and your preferences." />
       <div className="grid max-w-3xl gap-5">
         <Card id="delete"><h2 className="mb-2 text-3xl">Delete my data</h2><p className="mb-3 text-sm text-muted-foreground">Removes everything this app saved in this browser: resumes, jobs, API keys and preferences, for every account. You will be asked to confirm.</p><DeleteDataButton /></Card>
-        <ApiKeyCard prominent />
+        <Card data-testid="settings-advanced-byok">
+          <details open={advOpen} onToggle={(e) => setAdvOpen((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-lg font-medium text-foreground">
+              <span>Advanced / Developer mode — Bring your own free Gemini key (Unlimited)</span>
+              <span className="text-xs font-normal text-muted-foreground">{advOpen ? 'Hide' : 'Expand'}</span>
+            </summary>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Optional. All deterministic engines (Direct-ATS search, Scam Shield, Offer Shield tax/bond audit, Gov Jobs, ATS keyword match) run 100% keyless. Keys default to sessionStorage (cleared when you close the tab) unless you explicitly opt into localStorage below.
+            </p>
+            <div className="mt-4">
+              <ApiKeyCard prominent />
+            </div>
+          </details>
+        </Card>
         <Card data-testid="extension-export"><h2 className="mb-2 text-3xl">Autofill extension (beta)</h2>
           <div className="mb-3"><ConsentBoxes where="extension-export" /></div>
           <p className="mb-3 text-sm text-muted-foreground">Download your details as a file, then import it in the Job Acquisition OS Chrome extension. It fills forms on Workday, Greenhouse, Lever, iCIMS, Taleo, SuccessFactors and Naukri. You check every field and press Submit yourself; it never submits. Your API key is not included.</p>

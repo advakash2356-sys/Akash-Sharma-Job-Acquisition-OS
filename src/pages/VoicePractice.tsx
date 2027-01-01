@@ -7,6 +7,9 @@ import { clearPersisted, usePersisted } from '../lib/persist';
 import { DAILY_CAP, NEW_GAME, addAnswer, designationPack, inQuiet, practisedToday, reminderIcs, type Game } from '../lib/voiceGame';
 import { downloadText } from '../lib/exportResult';
 import { CREDIT } from '../lib/brand';
+import { AiAccessBanner } from '../components/AiAccessBanner';
+import { CandidateCardBuilder } from '../components/CandidateCardBuilder';
+import { useApp } from '../lib/state';
 
 import { APP_BASE_URL } from '../config/app';
 const URL_ = `${APP_BASE_URL}/voice-practice`;
@@ -23,6 +26,7 @@ function Trend({ g }: { g: Game }) {
 }
 
 export default function VoicePractice() {
+  const app = useApp();
   const [g, setG] = usePersisted<Game>('jaos_voice_game', NEW_GAME);
   const [rem, setRem] = usePersisted('jaos_voice_reminder', { on: false, hour: 19, quietFrom: 22, quietTo: 8 });
   const [title, setTitle] = usePersisted('jaos_voice_designation', '');
@@ -127,6 +131,8 @@ export default function VoicePractice() {
         <Button variant="outline" onClick={() => downloadText('practice-reminder.ics', reminderIcs(rem.hour, URL_))} data-testid="ics"><CalendarPlus size={15} /> Add daily reminder to my calendar (.ics)</Button></div>
       <p className="text-xs text-muted-foreground">The browser reminder ("Hi, you forgot to practise today") only appears while this site is open in a tab; there is no server or push service. For a reminder that always arrives, add the .ics file to your own calendar. Nothing is collected.</p>
     </Card>
+    <div className="mb-5"><AiAccessBanner context="voice" onFeedback={() => app?.go('feedback')} onOpenSettings={() => app?.go('settings')} /></div>
+    <div className="mb-5"><CandidateCardBuilder voiceGame={g} /></div>
     <p className="text-xs text-muted-foreground">{CREDIT}.</p>
   </>);
 }

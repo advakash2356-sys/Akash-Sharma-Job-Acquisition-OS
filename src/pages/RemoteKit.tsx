@@ -1,3 +1,4 @@
+import { MONETIZATION } from '../config/monetization';
 import { ConsentBoxes } from '../components/ConsentBoxes';
 
 import { FileDown } from 'lucide-react';
@@ -50,6 +51,15 @@ export default function RemoteKit() {
         <div><Label htmlFor="iv-b">Bank details for payment</Label><Textarea id="iv-b" rows={2} value={inv.bank} onChange={f('bank')} /></div>
         <Button className="w-fit" onClick={() => invoicePdf(inv)}><FileDown size={16} /> Download invoice PDF</Button>
         <p className="text-xs text-muted-foreground">Starts with made-up sample data. Replace it with yours. The export line is added when a GSTIN is entered.</p></Card>
+      {MONETIZATION.partners.caCompliance.url && (
+        <Card className="mb-5 grid gap-2 border-primary/30 bg-primary/5 text-sm" data-testid="remote-ca-partner-card">
+          <h2 className="text-lg font-medium">{MONETIZATION.partners.caCompliance.heading}</h2>
+          <p className="text-muted-foreground">{MONETIZATION.partners.caCompliance.description}</p>
+          <a href={MONETIZATION.partners.caCompliance.url} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center font-medium text-primary underline">
+            {MONETIZATION.partners.caCompliance.ctaLabel} ↗
+          </a>
+        </Card>
+      )}
       <Card className="grid gap-2 text-sm"><h2 className="text-xl font-medium">Official sources</h2><ul className="grid gap-1">{SOURCES.map((s) => <li key={s.href}><a className="text-primary underline" href={s.href} target="_blank" rel="noreferrer">{s.label}</a></li>)}</ul></Card>
     </>
   );

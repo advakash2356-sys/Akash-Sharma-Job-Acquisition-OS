@@ -1,6 +1,7 @@
 import { Wand2 } from 'lucide-react';
 import { Button, EmptyState, Label, PageHeader, Select } from '../components/ui';
 import DocsPanel from '../components/DocsPanel';
+import { AiAccessBanner } from '../components/AiAccessBanner';
 import { useApp } from '../lib/state';
 
 /** All application packs, one job at a time. The same panel appears on each job's own page. */
@@ -18,6 +19,7 @@ export default function Tailor() {
         </div>
         <Button variant="outline" className="h-11" onClick={() => go('job', job.id)}>Open job page</Button>
       </div>
+      <AiAccessBanner context="tailor" onFeedback={() => go('feedback')} onOpenSettings={() => go('settings')} />
       <DocsPanel key={job.id} job={job} />
     </>
   );
