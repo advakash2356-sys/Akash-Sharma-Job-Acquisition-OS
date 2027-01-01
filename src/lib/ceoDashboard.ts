@@ -1,4 +1,4 @@
-import { toCsvCell } from './csvSafe';
+import { toCsvCell } from './csvSafe.js';
 // Job Tracking Method — CEO Brief + COO Operations core data model, Golden Rules, & analytics engine.
 // Free forever, no login required to learn the method; no data sold, ever. Akash Sync Agent.
 
