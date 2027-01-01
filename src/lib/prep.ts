@@ -13,4 +13,4 @@ export interface StagePrep {
   askThem: string[];
   generatedAt?: string;
 }
-export interface MockTurn { role: 'interviewer' | 'candidate'; text: string; feedback?: string; score?: number }
+export interface MockTurn { role: 'interviewer' | 'candidate'; text: string; feedback?: string; score?: number; secs?: number | null }

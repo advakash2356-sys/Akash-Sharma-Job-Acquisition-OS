@@ -19,6 +19,7 @@ import { verifyGoogleIdToken } from "./server/googleAuth.js";
 import { rateLimit, searchJobs } from "./server/jobsSearch.js";
 import { findJobs } from "./server/finder.js";
 import { handleAction, keyFromHeaders, allowPublicAiFromHeaders, serverKeyConfigured, freeAiAvailable, ApiError } from "./server/handlers.js";
+import { synthesizeInterviewerSpeech } from "./server/ttsService.js";
 
 async function startServer() {
   const app = express();
@@ -86,6 +87,22 @@ async function startServer() {
   app.post("/api/ai/:action", async (req, res) => {
     try {
       checkOrigin(req.headers); await requireUser(req.headers); checkBody(req.body); aiRateLimit(clientIp(req.headers, req.ip));
+      if (req.params.action === "tts") {
+        const { text, voiceId, lang } = req.body || {};
+        const tts = await synthesizeInterviewerSpeech(
+          String(text || ""),
+          typeof voiceId === "string" ? voiceId : undefined,
+          keyFromHeaders(req.headers),
+          lang === "hi" ? "hi" : "en"
+        );
+        res.setHeader("Content-Type", "audio/wav");
+        res.setHeader("Cache-Control", "private, max-age=300");
+        res.setHeader("X-TTS-Model", tts.model);
+        res.setHeader("X-TTS-Voice", tts.voiceName);
+        res.setHeader("X-TTS-Latency-Ms", String(tts.latencyMs));
+        res.setHeader("X-TTS-Cache", tts.cached ? "hit" : "miss");
+        return res.status(200).send(tts.wavBuffer);
+      }
       res.json(await handleAction(req.params.action, req.body || {}, keyFromHeaders(req.headers), allowPublicAiFromHeaders(req.headers)));
     } catch (e: any) {
       res.status(e instanceof ApiError ? e.status : 500).json({ error: e.message || "Failed", code: e.code });
