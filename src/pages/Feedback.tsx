@@ -20,7 +20,7 @@ export default function Feedback() {
   const title = `[Feedback] ${f.page}: ${f.message.trim().split('\n')[0].slice(0, 60)}`;
   const body = `Rating: ${rating || '-'}/5\nPage: ${f.page}\n\n${f.message.trim()}\n\n---\nSent from the Job Acquisition OS feedback page (${today()}).`;
   const issueUrl = `https://github.com/${REPO}/issues/new?${new URLSearchParams({ template: 'feedback.yml', title, labels: 'feedback', details: f.message.trim() }).toString()}`;
-  const mailUrl = `mailto:${OWNER_EMAIL}?${new URLSearchParams({ subject: title, body }).toString().replace(/\+/g, '%20')}`;
+  const mailUrl = OWNER_EMAIL ? `mailto:${OWNER_EMAIL}?${new URLSearchParams({ subject: title, body }).toString().replace(/\+/g, '%20')}` : '';
   const send = async (e: React.FormEvent) => {
     e.preventDefault(); if (!ok || state === 'sending') return;
     setState('sending'); setErr('');
@@ -58,7 +58,7 @@ export default function Feedback() {
             {state === 'sent' && <span role="status" className="text-sm text-primary">Thank you! Akash has been notified.</span>}
             {state === 'error' && <span role="alert" className="text-sm text-danger">{err}</span>}
           </div>
-          <p className="text-xs text-muted-foreground">Prefer another way? <a className="underline" href={ok ? mailUrl : `mailto:${OWNER_EMAIL}`}>Email Akash</a> from your own mail app, or <a className="underline" href={issueUrl} target="_blank" rel="noreferrer">open a public GitHub issue</a>.</p>
+          <p className="text-xs text-muted-foreground">Prefer another way? {OWNER_EMAIL && <><a className="underline" href={ok ? mailUrl : `mailto:${OWNER_EMAIL}`}>Email support</a> from your own mail app, or </>}<a className="underline" href={issueUrl} target="_blank" rel="noreferrer">open a public GitHub issue</a>.</p>
         </form>
       </Card>
       <Comments />

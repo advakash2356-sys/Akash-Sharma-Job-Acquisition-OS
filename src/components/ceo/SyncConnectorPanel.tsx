@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Mail, RefreshCw, Unlink, Bot, Copy, Check, KeyRound, ShieldAlert, Database } from 'lucide-react';
 import { Badge, Button, Card } from '../ui';
 import type { DpdpConsentState } from '../../lib/dpdpConsent';
+import { ENABLE_GMAIL_SYNC } from '../../config/app';
 
 export interface GmailStatusInfo {
   configured: boolean;
@@ -63,9 +64,9 @@ export function SyncConnectorPanel({
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={ENABLE_GMAIL_SYNC ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
       {/* Gmail Read-Only Auto-Sync Card */}
-      <Card>
+      {ENABLE_GMAIL_SYNC && <Card>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             <Mail size={18} className="text-primary" />
@@ -77,7 +78,7 @@ export function SyncConnectorPanel({
         </div>
 
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Detects application confirmations, recruiter replies, interview invites, rejections, and Grok/Eevee nightly digests using read-only scope (<code className="font-mono text-[11px]">gmail.readonly</code>). Syncs into your live database on load when &gt;15 min stale.
+          Detects application confirmations, recruiter replies, interview invites, rejections, and AI agent nightly digests using read-only scope (<code className="font-mono text-[11px]">gmail.readonly</code>). Syncs into your live database on load when &gt;15 min stale.
         </p>
 
         {!consent.purposes.gmailSync.given ? (
@@ -126,7 +127,7 @@ export function SyncConnectorPanel({
             {syncMessage && <p className="text-xs font-medium text-primary">{syncMessage}</p>}
           </div>
         )}
-      </Card>
+      </Card>}
 
       {/* MCP / External Agent Connector Card */}
       <Card>
@@ -184,7 +185,7 @@ export function SyncConnectorPanel({
 
             <div className="rounded-xl border border-border bg-muted p-3">
               <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-                <span>MCP Client Config Snippet (Grok / Eevee / Claude / Cursor)</span>
+                <span>MCP Client Config Snippet (Claude / Cursor / MCP Clients)</span>
                 <button type="button" onClick={() => copyText('snippet', mcpSnippet)} className="text-primary hover:underline cursor-pointer">
                   {copied === 'snippet' ? 'Copied!' : 'Copy JSON'}
                 </button>

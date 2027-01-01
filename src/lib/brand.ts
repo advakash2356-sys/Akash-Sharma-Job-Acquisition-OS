@@ -3,7 +3,7 @@ import { APP_BASE_URL, SUPPORT_EMAIL } from '../config/app';
 export const SITE_NAME = 'Job Acquisition OS';
 export const SITE_URL = APP_BASE_URL;
 export const CREDIT = 'Made by Akash Sync Agent';
-export const COPYRIGHT = '© 2026 Akash Sync Agent';
+export const COPYRIGHT = `© ${new Date().getFullYear()} Akash Sync Agent`;
 export const REPO = 'advakash2356-sys/Akash-Sharma-Job-Acquisition-OS';
 export const OWNER_EMAIL = SUPPORT_EMAIL;
 /** Real numbers only. Leave null to hide the social-proof slot on the landing page. Update by hand from the analytics dashboard. */

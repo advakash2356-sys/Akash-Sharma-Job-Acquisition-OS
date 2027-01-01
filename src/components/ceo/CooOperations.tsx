@@ -562,7 +562,7 @@ export function CooOperations({
       <Dialog open={modal === 'import'} onClose={() => setModal(null)} title="One-Time Import (seedFromTracker — CSV, JSON, or Markdown Table)" wide>
         <form onSubmit={(e) => void submitImport(e)} className="space-y-3">
           <p className="text-xs text-muted-foreground">
-            Paste a CSV, JSON array, or Markdown table (such as <code className="font-mono">grok-export-for-eevee.md</code>). Rows are strictly deduped by <b>company + role</b>, never invented, and any row containing PAN, Aadhaar, or passwords is automatically blocked.
+            Paste a CSV, JSON array, or Markdown table (such as <code className="font-mono">tracker-export.md</code>). Rows are strictly deduped by <b>company + role</b>, never invented, and any row containing PAN, Aadhaar, or passwords is automatically blocked.
           </p>
           <textarea
             required

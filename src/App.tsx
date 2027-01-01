@@ -33,7 +33,6 @@ import ErrorBoundary from './components/ErrorBoundary';
 const DeleteDataButton = lazy(() => import('./components/DeleteDataButton'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 import { CREDIT, COPYRIGHT, PAGE_META, PUBLIC_PAGES, SITE_URL } from './lib/brand';
-import { GOODWILL_COPY } from './config/app';
 import { track } from './lib/analytics';
 import { getUserApiKey, KEY_EVENT } from './lib/userApiKey';
 const ProfileMatch = lazy(() => import('./pages/ProfileMatch'));
@@ -404,7 +403,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
             <a href="/security" onClick={(e) => { e.preventDefault(); go('security'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Security</a>
             <a href="/refund-policy" onClick={(e) => { e.preventDefault(); go('refund-policy'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Refund Policy</a>
             <a href="/contact" onClick={(e) => { e.preventDefault(); go('contact'); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 hover:text-primary">Contact</a>
-            <p className="w-full text-[11px] text-muted-foreground">{GOODWILL_COPY}</p>
+            
           </footer>
         </main>
       </div>

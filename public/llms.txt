@@ -16,7 +16,7 @@
 - Direct-hire employers seeking double-opt-in candidate introductions
 
 ## Pricing
-- **100% free for job seekers.** Buy me a coffee only after you get selected, finish your first day, and feel genuinely happy at your new company.
+- **100% free for job seekers.** Core career-protection tools and workspace require no subscription.
 
 ## Privacy & Architecture
 - **Browser-first storage**: Resumes, tracked jobs, and optional Gemini API keys stay in your browser's local storage.

@@ -1,3 +1,4 @@
+import { sanitizeCsvCell } from '../lib/csvSafe';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getIdToken, getSession, renderTokenButton } from '../lib/googleAuth';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -56,7 +57,7 @@ function Donut({ data }: { data: { name: string; value: number }[] | null }) {
   if (!data) return <NoData />;
   return <ResponsiveContainer width="100%" height={220}><PieChart><Pie data={data} dataKey="value" nameKey="name" innerRadius={58} outerRadius={84} paddingAngle={3} cornerRadius={6} stroke="none">{data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip {...TT} /><Legend wrapperStyle={{ fontSize: 12 }} /></PieChart></ResponsiveContainer>;
 }
-const csv = (rows: (string | number)[][]) => rows.map((r) => r.map((c) => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n');
+const csv = (rows: (string | number)[][]) => rows.map((r) => r.map((c) => sanitizeCsvCell(c)).join(',')).join('\n');
 function downloadCsv(name: string, rows: (string | number)[][]) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv(rows)], { type: 'text/csv' })); a.download = name; a.click(); }
 const fmt = (n: number | null, cur: 'INR' | 'USD') => n == null || !isFinite(n) ? '—' : new Intl.NumberFormat(cur === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(n);
 const num = (v: any) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));

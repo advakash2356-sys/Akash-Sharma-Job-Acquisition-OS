@@ -1,3 +1,4 @@
+import { toCsvCell } from './csvSafe';
 // Job Tracking Method — CEO Brief + COO Operations core data model, Golden Rules, & analytics engine.
 // Free forever, no login required to learn the method; no data sold, ever. Akash Sync Agent.
 
@@ -458,7 +459,7 @@ function parseRawRows(rawText: string): Record<string, string>[] {
 
   const lines = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
-  // 2. Markdown table (e.g. grok-export-for-eevee.md)
+  // 2. Markdown table (e.g. tracker-export.md)
   const mdLines = lines.filter((l) => l.startsWith('|') && l.endsWith('|'));
   if (mdLines.length >= 3) {
     const headerCells = mdLines[0].slice(1, -1).split('|').map((c) => c.trim().toLowerCase());
@@ -1162,10 +1163,7 @@ export function exportDashboardJson(state: CeoDashboardState): string {
 }
 
 function csvCell(v: unknown): string {
-  const s = v == null ? '' : String(v);
-  // Neutralize formula injection (=, +, -, @)
-  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return toCsvCell(v);
 }
 
 export function exportDashboardCsv(state: CeoDashboardState): string {

@@ -1,6 +1,6 @@
 import { Card, PageHeader } from '../components/ui';
 import { COPYRIGHT, CREDIT, OWNER_EMAIL } from '../lib/brand';
-import { GOODWILL_COPY, POLICY_VERSION } from '../config/app';
+import { POLICY_VERSION } from '../config/app';
 
 export default function RefundPolicy() {
   return (
@@ -14,7 +14,7 @@ export default function RefundPolicy() {
         <Card>
           <h2 className="mb-2 text-xl font-medium">1. Core platform is 100% free for job seekers</h2>
           <p className="text-sm text-muted-foreground">
-            Scam Shield, Offer Shield, Government Jobs, Voice Practice, and the core job-search workspace are free to use with no subscription required. {GOODWILL_COPY}
+            Scam Shield, Offer Shield, Government Jobs, Voice Practice, and the core job-search workspace are free to use with no subscription required.
           </p>
         </Card>
         <Card>
@@ -27,7 +27,7 @@ export default function RefundPolicy() {
             <li>Verified non-delivery or technical failure to deliver the purchased digital report/pack.</li>
           </ul>
           <p className="mt-2 text-sm text-muted-foreground">
-            To request a refund, email <a className="text-primary underline" href={`mailto:${OWNER_EMAIL}?subject=Refund%20Request%20-%20Job%20Acquisition%20OS`}>{OWNER_EMAIL}</a> with your payment receipt ID and date. Approved refunds are processed back to the original payment method within 5–7 business days.
+            To request a refund, {OWNER_EMAIL ? <>email <a className="text-primary underline" href={`mailto:${OWNER_EMAIL}?subject=Refund%20Request%20-%20Job%20Acquisition%20OS`}>{OWNER_EMAIL}</a></> : <>submit a request via our <a className="text-primary underline" href="/contact">Contact page</a></>} with your payment receipt ID and date. Approved refunds are processed back to the original payment method within 5–7 business days.
           </p>
         </Card>
         <Card>

@@ -121,7 +121,7 @@ export default function Employers() {
             {state === 'error' && <span role="alert" className="text-sm text-danger">{err}</span>}
           </div>
           <p className="text-xs text-muted-foreground">
-            Prefer direct email? Write to <a className="text-primary underline" href={`mailto:${OWNER_EMAIL}?subject=JAOS%20Verified%20Hiring%20Inquiry`}>{OWNER_EMAIL}</a> from your company domain.
+            {OWNER_EMAIL ? <>Prefer direct email? Write to <a className="text-primary underline" href={`mailto:${OWNER_EMAIL}?subject=JAOS%20Verified%20Hiring%20Inquiry`}>{OWNER_EMAIL}</a> from your company domain.</> : <>Need direct assistance? Reach us via our <a className="text-primary underline" href="/contact">Contact page</a> or <a className="text-primary underline" href="/feedback">Feedback form</a>.</>}
           </p>
         </form>
       </Card>

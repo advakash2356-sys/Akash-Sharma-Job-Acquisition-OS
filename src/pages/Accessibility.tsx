@@ -30,7 +30,7 @@ export default function Accessibility() {
           </ul>
         </S>
         <S t="Tell us about a barrier">
-          <p>Email <a className="text-primary underline" href={`mailto:${SUPPORT_EMAIL}?subject=Accessibility`}>{SUPPORT_EMAIL}</a> with the page and what went wrong, or use the <a className="text-primary underline" href="/feedback">feedback form</a>. We aim to reply within 7 days and will try to give you the information another way in the meantime.</p>
+          <p>{SUPPORT_EMAIL ? <>Email <a className="text-primary underline" href={`mailto:${SUPPORT_EMAIL}?subject=Accessibility`}>{SUPPORT_EMAIL}</a> with the page and what went wrong, or use the <a className="text-primary underline" href="/feedback">feedback form</a>.</> : <>Use the <a className="text-primary underline" href="/feedback">feedback form</a> or <a className="text-primary underline" href="/contact">Contact page</a> with the page and what went wrong.</>} We aim to reply within 7 days and will try to give you the information another way in the meantime.</p>
         </S>
       </div>
     </>

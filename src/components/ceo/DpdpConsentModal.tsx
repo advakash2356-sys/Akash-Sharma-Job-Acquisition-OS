@@ -11,6 +11,7 @@ import {
   type DpdpPurpose,
 } from '../../lib/dpdpConsent';
 import type { CeoStrings, Lang } from '../../lib/ceoI18n';
+import { ENABLE_GMAIL_SYNC } from '../../config/app';
 
 export function DpdpConsentModal({
   open,
@@ -49,7 +50,7 @@ export function DpdpConsentModal({
 
   const purposes: { key: DpdpPurpose; title: string; desc: string }[] = [
     { key: 'tracking', title: strings.dpdpTrackingTitle, desc: strings.dpdpTrackingDesc },
-    { key: 'gmailSync', title: strings.dpdpGmailTitle, desc: strings.dpdpGmailDesc },
+    ...(ENABLE_GMAIL_SYNC ? [{ key: 'gmailSync' as DpdpPurpose, title: strings.dpdpGmailTitle, desc: strings.dpdpGmailDesc }] : []),
     { key: 'mcpSync', title: strings.dpdpMcpTitle, desc: strings.dpdpMcpDesc },
   ];
 
