@@ -267,16 +267,7 @@ interface StoredGmailToken {
 export async function handleGmailAuthUrl(req: any, res: any) {
   const cfg = getOAuthConfig(req);
   if (!cfg.configured) {
-    return res.status(200).json({
-      configured: false,
-      scope: GMAIL_READONLY_SCOPE,
-      redirectUri: cfg.redirectUri,
-      missingEnv: [
-        !cfg.clientId ? 'GOOGLE_CLIENT_ID' : null,
-        !cfg.clientSecret ? 'GOOGLE_CLIENT_SECRET' : null,
-      ].filter(Boolean),
-      setupGuide: `Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Project Settings -> Environment Variables, and add ${cfg.redirectUri} as an Authorized Redirect URI in Google Cloud Console.`,
-    });
+    return res.status(503).json({ error: 'Gmail sync is not enabled' });
   }
 
   const nonce = randomBytes(18).toString('base64url');

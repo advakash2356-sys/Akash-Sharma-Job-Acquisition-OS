@@ -1,3 +1,4 @@
+import { ENABLE_GMAIL_SYNC } from '../config/app';
 // Job Tracking Method — CEO Brief (Default, 30 seconds) + COO Operations (Expandable).
 // 100% Native JobOS Momentum Design Language (warm parchment, espresso ink, ember terracotta, brass-gold, Instrument Serif).
 // STRICT ZERO-BY-DEFAULT: Zero sample/placeholder/mock data — shows 0 across every metric until real access & records exist.
@@ -182,7 +183,7 @@ export default function Overview() {
 
   // Run Gmail sync against /api/gmail-sync/run and persist directly to live DB
   const handleSyncGmailNow = useCallback(async () => {
-    if (!consent.purposes.gmailSync.given) return;
+    if (!ENABLE_GMAIL_SYNC || !consent.purposes.gmailSync.given) return;
     setSyncing(true);
     setSyncMessage('');
     try {
@@ -217,6 +218,7 @@ export default function Overview() {
   useEffect(() => {
     if (!isLive) return;
     let cancelled = false;
+    if (!ENABLE_GMAIL_SYNC) return;
     fetch('/api/gmail-sync/status')
       .then((r) => r.json())
       .then((info) => {
@@ -238,6 +240,7 @@ export default function Overview() {
   }, [isLive, consent.purposes.gmailSync.given]);
 
   const handleConnectGmail = async () => {
+    if (!ENABLE_GMAIL_SYNC) { setSyncMessage('Gmail sync is not enabled.'); return; }
     const r = await fetch('/api/gmail-sync/auth-url');
     const data = await r.json();
     if (!data.configured) {

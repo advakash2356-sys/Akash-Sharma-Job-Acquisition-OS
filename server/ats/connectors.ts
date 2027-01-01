@@ -113,7 +113,7 @@ export function detectAts(raw: string): Company | null {
 export function endpointFor(c: Company): { url: string; method: "GET" | "POST"; body?: string } | null {
   if (c.ats !== "jsonld" && !okSlug(c.slug)) return null;
   switch (c.ats) {
-    case "greenhouse": return { url: "https://boards-api.greenhouse.io/v1/boards/" + c.slug + "/jobs?content=true", method: "GET" };
+    case "greenhouse": return { url: "https://boards-api.greenhouse.io/v1/boards/" + c.slug + "/jobs", method: "GET" };
     case "lever": return { url: "https://api.lever.co/v0/postings/" + c.slug + "?mode=json", method: "GET" };
     case "ashby": return { url: "https://api.ashbyhq.com/posting-api/job-board/" + c.slug + "?includeCompensation=false", method: "GET" };
     case "workday": return okSlug(c.tenant) && okSlug(c.site) && (c.wd || 1) >= 1 && (c.wd || 1) <= 12 ? { url: "https://" + c.tenant + ".wd" + (c.wd || 1) + ".myworkdayjobs.com/wday/cxs/" + c.tenant + "/" + c.site + "/jobs", method: "POST" } : null;
@@ -123,6 +123,15 @@ export function endpointFor(c: Company): { url: string; method: "GET" | "POST"; 
     case "keka": return { url: "https://" + c.slug + ".keka.com/careers/", method: "GET" };
     case "zoho": return { url: "https://" + c.slug + ".zohorecruit.com/jobs/Careers", method: "GET" };
     case "jsonld": { const s = publicHttpsUrl(c.careersUrl); return s ? { url: s, method: "GET" } : null; }
+  }
+}
+
+const LARGE_BOARD_JSON_ERR = "Employer board response was too large to parse live; try opening the direct careers link.";
+export function parseBoardJson(body: string): any {
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new Error(LARGE_BOARD_JSON_ERR);
   }
 }
 
@@ -139,7 +148,7 @@ export async function fetchCompany(c: Company, f: Fetcher, opts: { now?: number;
       for (let page = 0; page < (opts.maxPages ?? 10); page++) {
         const r = await f(ep.url, { method: "POST", headers: { ...H, "content-type": "application/json" }, body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: page * 20, searchText: opts.searchText || "" }) });
         meta.status = r.status; if (!r.ok) { errors.push("HTTP " + r.status + (r.status === 403 ? " (not bypassed)" : "")); break; }
-        const j = JSON.parse(await r.text()); if (page === 0) meta.total = j.total; const got = fromWorkday(c, j, opts.now); jobs.push(...got);
+        const j = parseBoardJson(await r.text()); if (page === 0) meta.total = j.total; const got = fromWorkday(c, j, opts.now); jobs.push(...got);
         if (got.length < 20 || jobs.length >= (j.total || 0)) break;
       }
       return done(jobs, errors);
@@ -150,7 +159,7 @@ export async function fetchCompany(c: Company, f: Fetcher, opts: { now?: number;
     if (!r.ok) return done([], ["HTTP " + r.status + (r.status === 403 ? " (not bypassed)" : r.status === 404 ? " (board not found; check the slug)" : "")]);
     const body = await r.text();
     if (html) { const jobs = fromJsonLd(c, body, ep.url, c.ats); return done(jobs, jobs.length ? [] : ["no schema.org JobPosting data on the page (JS-rendered or none published)"]); }
-    const j = JSON.parse(body);
+    const j = parseBoardJson(body);
     const jobs = c.ats === "greenhouse" ? fromGreenhouse(c, j) : c.ats === "lever" ? fromLever(c, j) : c.ats === "ashby" ? fromAshby(c, j) : c.ats === "smartrecruiters" ? fromSmartRecruiters(c, j) : fromWorkable(c, j);
     if (c.ats === "smartrecruiters") meta.total = j.totalFound;
     return done(jobs, []);

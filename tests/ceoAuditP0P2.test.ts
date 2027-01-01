@@ -65,7 +65,7 @@ test('P1.6: Upload guard enforces 10 MB size cap and strict MIME/extension allow
 });
 
 test('P2.7: Centralized SUPPORT_EMAIL, zero Adv. prefix on public pages, and contextual ₹299 CTA config', () => {
-  assert.ok(SUPPORT_EMAIL.includes('@'));
+  assert.equal(SUPPORT_EMAIL, '', 'SUPPORT_EMAIL must not hardcode a personal email fallback when VITE_SUPPORT_EMAIL is unset');
   assert.equal(MONETIZATION.offerShield.tripwire.priceInr, 299);
   assert.ok(MONETIZATION.offerShield.roiHeadline.includes('₹299'));
   for (const f of ['src/pages/Privacy.tsx', 'src/pages/Contact.tsx', 'src/pages/Terms.tsx', 'src/pages/Landing.tsx']) {

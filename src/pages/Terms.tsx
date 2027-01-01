@@ -44,7 +44,7 @@ export default function Terms() {
           <p>Do not use the app to spam employers, scrape sites, or break any law or platform terms. The job search has a rate limit to keep it fair.</p>
         </S>
         <S t="Contact, governing law and jurisdiction">
-          <p>Questions about these terms: <a className="underline text-primary" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. These terms are governed by the laws of India, and the courts of India have jurisdiction over any dispute about them.</p>
+          <p>Questions about these terms: {SUPPORT_EMAIL ? <a className="underline text-primary" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> : <a className="underline text-primary" href="/contact">Contact us</a>}. These terms are governed by the laws of India, and the courts of India have jurisdiction over any dispute about them.</p>
         </S>
         <S t="Name and logo">
           <p>The code is MIT licensed. The name "Akash Sync Agent", the Job Acquisition OS branding (design concept "Momentum") and the logo are not licensed for reuse. {COPYRIGHT}.</p>

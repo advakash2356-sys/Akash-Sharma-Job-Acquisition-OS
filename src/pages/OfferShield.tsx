@@ -1,6 +1,5 @@
 import { AUDIT_FOOTER, downloadCard, shareLinks, SITE } from '../lib/shareCard';
 import { MONETIZATION } from '../config/monetization';
-import { GOODWILL_COPY } from '../config/app';
 import { useApp } from '../lib/state';
 import { useState } from 'react';
 import { Check, Copy, FileSearch, Minus, Plus, Upload } from 'lucide-react';
@@ -184,7 +183,7 @@ export default function OfferShield() {
                 <Button size="sm" variant="outline" onClick={() => app?.go('overview')}>Save audit to free account</Button>
               </div>
             )}
-            {(res[i].clauses.length > 0 || res[i].pay) && <p className="text-xs text-muted-foreground" data-testid="offer-goodwill-note">{GOODWILL_COPY}</p>}
+            
             <PeakAnxietyCard clauses={res[i].clauses} variablePct={clampPct(s[i].variable).pct} onFeedback={() => app?.go('feedback')} />
             {res[i].clauses.length > 0 && <ul className="grid gap-2" data-testid={`clauses-${i}`}>{res[i].clauses.map((c, k) => <li key={k} className="min-w-0 rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]"><div className="flex flex-wrap items-center gap-2"><Badge tone={tone(c.risk)}>{c.risk === 'red' ? 'Look closely' : c.risk === 'amber' ? 'Ask about it' : 'Note'}</Badge><b>{c.kind}</b>{c.detail && <span className="text-muted-foreground">· {c.detail}</span>}</div><p className="mt-1"><LinkifiedText text={c.why} />{c.statuteUrl && <> <a href={c.statuteUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">{c.statuteLabel || 'View statute ↗'}</a></>}</p><p className="mt-1 text-xs text-muted-foreground">"{c.sentence}"</p></li>)}</ul>}
             {s[i].text.trim() && !res[i].clauses.length && <p className="text-sm text-muted-foreground">No clauses matched these rules. That does not mean there are none; read it fully.</p>}

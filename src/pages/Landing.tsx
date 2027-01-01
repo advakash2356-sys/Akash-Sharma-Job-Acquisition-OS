@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, FileSearch, FileText, Gauge, Landmark, Lock, Mail, Menu, Route, ScanSearch, ShieldAlert, Sun, Moon, TrendingUp, Download, X } from 'lucide-react';
 
 import { COPYRIGHT, CREDIT, PROOF, SITE_URL } from '../lib/brand';
-import { GOODWILL_COPY } from '../config/app';
 import { track } from '../lib/analytics';
 import { startLandingMotion } from '../lib/landingMotion';
 
@@ -259,7 +258,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
           </div>
           <div className="rounded-2xl border border-border bg-card p-5">
             <dt className="text-sm font-semibold text-foreground">What is the price?</dt>
-            <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">100% free for job seekers. Buy me a coffee only after you get selected, finish your first day, and feel genuinely happy at your new company.</dd>
+            <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">100% free for job seekers — Scam Shield, Offer Shield, Government Jobs, Voice Practice, and the core workspace require no subscription.</dd>
           </div>
           <div className="rounded-2xl border border-border bg-card p-5">
             <dt className="text-sm font-semibold text-foreground">Verifiable proof &amp; privacy</dt>
@@ -290,7 +289,7 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span><a href="/about" className="inline-flex min-h-11 items-center hover:text-primary">{CREDIT}</a> · {COPYRIGHT}</span>
-          <span>{GOODWILL_COPY}</span>
+          
         </div>
       </footer>
     </div>
