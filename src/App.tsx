@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { KEY as CONSENT_KEY } from './lib/consent';
 import { purgeSnapshots } from './lib/snapshot';
-import { Building2, KanbanSquare, GraduationCap, LayoutDashboard, Briefcase, CalendarDays, FileText, Wand2, Settings as Cog, ShieldCheck, ShieldAlert, FileSearch, Menu, Sun, Moon, X, MessageSquare, Info, Fingerprint, Landmark, Lock } from 'lucide-react';
+import { Building2, ChevronDown, Globe2, KanbanSquare, GraduationCap, LayoutDashboard, Briefcase, CalendarDays, FileText, Wand2, Settings as Cog, ShieldCheck, ShieldAlert, FileSearch, Menu, Sun, Moon, X, MessageSquare, Info, Fingerprint, Landmark, Lock } from 'lucide-react';
 import { emptyProfile, type Job, type Profile } from './types';
 import { Ctx, type PageId } from './lib/state';
 import { funnel, getIdToken, getSession, isClientId, loadClientId, pingVisit, watchAuth, type AuthUser } from './lib/googleAuth';
@@ -100,38 +100,46 @@ const TRACKS: { id: TrackId; label: string }[] = [
 ];
 
 interface NavItem { id: PageId; label: string; icon: React.ElementType; public?: boolean }
-const PILLARS: { group: string; items: NavItem[] }[] = [
+const PILLARS: { group: string; items: { id: PageId; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; public?: boolean; sub?: boolean }[] }[] = [
   {
-    group: 'PROTECT',
+    group: '1 · DIRECT JOBS',
+    items: [
+      { id: 'finder', label: 'Direct Jobs', icon: Briefcase },
+      { id: 'gov-jobs', label: 'Gov Jobs (36 States)', icon: Landmark, public: true, sub: true },
+    ],
+  },
+  {
+    group: '2 · SCAM SHIELD',
     items: [
       { id: 'scam-shield', label: 'Scam Shield', icon: ShieldAlert, public: true },
+    ],
+  },
+  {
+    group: '3 · OFFER SHIELD',
+    items: [
       { id: 'offer-shield', label: 'Offer Shield', icon: FileSearch, public: true },
     ],
   },
   {
-    group: 'FIND',
-    items: [
-      { id: 'gov-jobs', label: 'Government Jobs', icon: Landmark, public: true },
-      { id: 'finder', label: 'Direct-ATS Jobs', icon: Briefcase },
-    ],
-  },
-  {
-    group: 'TAILOR',
+    group: '4 · VERIFIED PROFILE',
     items: [
       { id: 'resume', label: 'My Resume', icon: FileText },
       { id: 'profilematch', label: 'Profile Match', icon: Fingerprint },
-      { id: 'tailor', label: 'Application Packs', icon: Wand2 },
+      { id: 'voice-practice', label: 'Voice Verification', icon: GraduationCap, public: true },
     ],
   },
-  {
-    group: 'TRACK & PREP',
-    items: [
-      { id: 'voice-practice', label: 'Voice Interview (Beta)', icon: GraduationCap, public: true },
-      { id: 'overview', label: 'CEO Dashboard', icon: LayoutDashboard, public: true },
-      { id: 'tracker', label: 'Application Tracker', icon: KanbanSquare },
-      { id: 'prep', label: 'Interview Prep', icon: CalendarDays },
-    ],
-  },
+];
+
+const MORE_KITS: { id: PageId; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; public?: boolean }[] = [
+  { id: 'gov-jobs', label: 'Government Jobs (36 States/UTs)', icon: Landmark, public: true },
+  { id: 'voice-practice', label: 'Voice Interview Practice', icon: GraduationCap, public: true },
+  { id: 'remote-kit', label: 'Remote-Ready India Kit', icon: Globe2, public: true },
+  { id: 'h1b-sprint', label: 'H-1B 60-Day Sprint', icon: CalendarDays, public: true },
+  { id: 'overview', label: 'CEO Dashboard', icon: LayoutDashboard, public: true },
+  { id: 'tracker', label: 'Application Tracker', icon: KanbanSquare },
+  { id: 'tailor', label: 'Application Packs', icon: Wand2 },
+  { id: 'prep', label: 'Interview Prep', icon: CalendarDays },
+  { id: 'employers', label: 'For Employers', icon: Building2, public: true },
 ];
 
 function PageSkeleton() {
@@ -165,6 +173,19 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
   const [page, setPage] = useState<PageId>(() => routePage() || ((profile.resumeText || '').trim().length < 50 ? 'setup' : 'overview'));
   const [selectedJobId, setSelectedJobId] = useLocalState<string>(scoped('jaos_current_job', uid), (location.hash.match(/^#\/app\/job\/(.+)$/) || [])[1] ? decodeURIComponent(location.hash.match(/^#\/app\/job\/(.+)$/)![1]) : '');
   const [menu, setMenu] = useState(false);
+  const [moreKitsOpen, setMoreKitsOpen] = useState(false);
+  const mobileMenuBtnRef = React.useRef<HTMLButtonElement>(null);
+  const closeDrawer = (returnFocus = false) => {
+    setMenu(false);
+    if (returnFocus) requestAnimationFrame(() => mobileMenuBtnRef.current?.focus());
+  };
+  useEffect(() => {
+    if (!menu) { document.body.classList.remove('body-scroll-lock'); return; }
+    document.body.classList.add('body-scroll-lock');
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeDrawer(true); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.classList.remove('body-scroll-lock'); window.removeEventListener('keydown', onKey); };
+  }, [menu]);
   const [careerTrack, setCareerTrack] = useLocalState<TrackId>('jaos_career_track', 'india-corp');
   const [showH1b, setShowH1b] = useState<boolean>(() => { try { return localStorage.getItem('jaos_show_h1b') === '1'; } catch { return false; } });
   useEffect(() => {
@@ -326,6 +347,41 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
         </div>
       )}
 
+      {/* Collapsible More Tools & Kits drawer */}
+      <div className="border-t border-border pt-2">
+        <button
+          type="button"
+          onClick={() => setMoreKitsOpen((o) => !o)}
+          aria-expanded={moreKitsOpen}
+          data-testid="sidebar-more-tools-btn"
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+        >
+          <span>More tools &amp; kits</span>
+          <ChevronDown size={14} className={moreKitsOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />
+        </button>
+        {moreKitsOpen && (
+          <div className="mt-1 grid gap-0.5 pl-1" data-testid="sidebar-more-tools-list">
+            {MORE_KITS.map((it) => {
+              const locked = !user && !it.public;
+              return (
+                <button
+                  key={it.id}
+                  onClick={() => go(it.id)}
+                  aria-current={page === it.id ? 'page' : undefined}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer',
+                    page === it.id ? 'bg-accent font-medium text-primary' : 'text-foreground/80 hover:bg-muted'
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-2 truncate"><it.icon size={14} className="shrink-0" /><span className="truncate">{it.label}</span></span>
+                  {locked && <Lock size={12} className="shrink-0 text-muted-foreground" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Secondary / Utility links */}
       <div className="border-t border-border pt-3">
         <button onClick={() => go('employers')} aria-current={page === 'employers' ? 'page' : undefined} className={cn('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer', page === 'employers' ? 'bg-accent font-medium text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}><Building2 size={14} /> For Employers</button>
@@ -370,20 +426,25 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
           <button onClick={leave} className="display text-2xl cursor-pointer">Job Acquisition OS</button>
           <span className="flex items-center">
             <Suspense fallback={null}><DeleteDataButton variant="icon" /></Suspense>
-            <button onClick={() => setMenu(true)} aria-label="Open menu" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-muted cursor-pointer"><Menu size={20} /></button>
+            <button ref={mobileMenuBtnRef} onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-muted cursor-pointer"><Menu size={20} /></button>
           </span>
         </header>
         {menu && (
-          <div className="fixed inset-0 z-40 lg:hidden" onKeyDown={(e) => e.key === 'Escape' && setMenu(false)}>
-            <div className="absolute inset-0 bg-black/50" onClick={() => setMenu(false)} />
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <div className="absolute inset-0 bg-black/50" onClick={() => closeDrawer(true)} />
             <div role="dialog" aria-modal="true" aria-label="Menu" className="panel-in absolute inset-y-0 left-0 w-72 bg-card-solid shadow-[0_16px_44px_-12px_rgba(28,22,18,0.4)]">
-              <button onClick={() => setMenu(false)} aria-label="Close menu" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-lg hover:bg-muted cursor-pointer"><X size={18} /></button>
+              <button onClick={() => closeDrawer(true)} aria-label="Close menu" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-lg hover:bg-muted cursor-pointer"><X size={18} /></button>
               {sidebar}
             </div>
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8 lg:py-12">
+        <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8 lg:py-10">
+          <div className="mb-4 hidden items-center justify-end gap-2 lg:flex">
+            <button type="button" onClick={() => go('employers')} data-testid="workspace-top-employers-btn" className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card-solid px-4 text-xs font-medium text-foreground hover:bg-muted cursor-pointer">
+              <Building2 size={14} className="text-primary" /> For Employers
+            </button>
+          </div>
           {!isPublic(page) && page !== 'notfound' && <Suspense fallback={null}><FlowStepper /></Suspense>}
           <div key={page} className="route-enter stagger min-h-[110svh]">
             <ErrorBoundary key={page}>

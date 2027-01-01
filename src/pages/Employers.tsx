@@ -1,42 +1,50 @@
-import { useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Building2, CheckCircle2, Lock, ShieldCheck, Users } from 'lucide-react';
-import { Button, Card, Input, Label, PageHeader, Select, Textarea } from '../components/ui';
+import { Badge, Button, Card, Input, Label, PageHeader } from '../components/ui';
 import { OWNER_EMAIL } from '../lib/brand';
-
-const VOLUMES = ['1–3 roles', '4–10 roles', '11–25 roles', '25+ roles / ongoing'];
+import { MONETIZATION } from '../config/monetization';
 
 /**
- * B2B "For Hiring Teams" page (/employers) — Section 5.4.
- * Zero invented candidate counts; clearly explains double-opt-in handshake & pseudonymized pool.
+ * B2B Founding Employer Pilot page (/employers) — Phase 3.2 Track B.
+ * Pricing tiers & copy come from src/config/monetization.ts.
+ * Submits through existing POST /api/feedback (origin-checked & rate-limited; keeps api/ <= 12 functions).
  */
 export default function Employers() {
-  const [f, setF] = useState({ company: '', workEmail: '', roles: '', volume: VOLUMES[0], notes: '', website: '' });
+  const [f, setF] = useState({
+    workEmail: '',
+    roleTitle: '',
+    ctcBand: '',
+    careersUrl: '',
+    website: '',
+  });
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [err, setErr] = useState('');
   const t0 = useRef(Date.now());
 
-  const ok = f.company.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.workEmail.trim()) && f.roles.trim().length >= 3;
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.workEmail.trim());
+  const validUrl = !f.careersUrl.trim() || /^https:\/\//i.test(f.careersUrl.trim());
+  const ok = validEmail && f.roleTitle.trim().length >= 2 && f.ctcBand.trim().length >= 2 && validUrl;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ok || state === 'sending') return;
-    setState('sending'); setErr('');
+    setState('sending');
+    setErr('');
     try {
       const msg = [
-        '[B2B Employer Inquiry]',
-        `Company: ${f.company.trim()}`,
+        '[B2B Employer Pilot Submission]',
         `Work Email: ${f.workEmail.trim()}`,
-        `Roles Hiring: ${f.roles.trim()}`,
-        `Hiring Volume: ${f.volume}`,
-        f.notes.trim() ? `Notes: ${f.notes.trim()}` : '',
+        `Role Title: ${f.roleTitle.trim()}`,
+        `CTC Band: ${f.ctcBand.trim()}`,
+        f.careersUrl.trim() ? `Careers / ATS URL: ${f.careersUrl.trim()}` : '',
       ].filter(Boolean).join('\n');
       const r = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: f.company.trim(),
+          name: f.roleTitle.trim(),
           email: f.workEmail.trim(),
-          page: 'For Employers',
+          page: 'For Employers (Pilot)',
           message: msg,
           website: f.website,
           elapsedMs: Date.now() - t0.current,
@@ -45,7 +53,7 @@ export default function Employers() {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || `Could not submit (${r.status}).`);
       setState('sent');
-      setF({ company: '', workEmail: '', roles: '', volume: VOLUMES[0], notes: '', website: '' });
+      setF({ workEmail: '', roleTitle: '', ctcBand: '', careersUrl: '', website: '' });
     } catch (x: any) {
       setState('error');
       setErr(x?.message || 'Could not submit inquiry.');
@@ -55,73 +63,95 @@ export default function Employers() {
   return (
     <>
       <PageHeader
-        eyebrow="For Hiring Teams · Early-Access Founding Pilot Waitlist"
-        title="Skip 1,000 Easy Apply bots — reach verified, opted-in candidates"
-        subtitle="Direct-hire talent pool is opening in Phase 2 — join the Founding Pilot waitlist now; candidate profiles are not yet browsable. When Phase 2 launches, hiring teams will be able to request double-opt-in introductions only to candidates who explicitly opt in."
+        eyebrow="For Hiring Teams · Founding Employer Pilot"
+        title={MONETIZATION.employers.headline}
+        subtitle="Built for genuine direct-hire teams — zero Easy Apply bot floods, zero consultancy markups, and explicit DPDP opt-in only."
       />
+
+      {/* Pilot Pricing Tiers from monetization.ts */}
+      <div className="mb-6 grid gap-4 md:grid-cols-2" data-testid="employer-pricing-tiers">
+        {MONETIZATION.employers.tiers.map((tier) => (
+          <Card key={tier.id} className="grid gap-3 border-primary/25">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-medium text-foreground">{tier.name}</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">{tier.summary}</p>
+              </div>
+              <Badge tone="primary">{tier.badge}</Badge>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="display text-3xl text-foreground">{tier.priceLabel}</span>
+              <span className="text-xs text-muted-foreground">{tier.cadence}</span>
+            </div>
+            <ul className="grid gap-1.5 text-sm text-foreground/90">
+              {tier.features.map((feat) => (
+                <li key={feat} className="flex items-start gap-2">
+                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-primary" />
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">Pilot offer — invoiced only after you confirm a role scope. No online card charge on this page.</p>
+          </Card>
+        ))}
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Card className="grid gap-2">
           <ShieldCheck className="text-primary" size={20} />
           <h2 className="text-lg font-medium">Explicit Opt-In Only</h2>
-          <p className="text-sm text-muted-foreground">Candidates are never auto-enrolled. Every talent-pool profile requires a separate, unchecked-by-default opt-in that can be withdrawn in one click.</p>
+          <p className="text-sm text-muted-foreground">Candidates are never auto-enrolled. Candidate cards and introductions require explicit opt-in under DPDP Act 2023.</p>
         </Card>
         <Card className="grid gap-2">
           <Lock className="text-primary" size={20} />
-          <h2 className="text-lg font-medium">Zero Raw PII Exposure</h2>
-          <p className="text-sm text-muted-foreground">Planned for Phase 2 (not live yet): hiring teams will review pseudonymized role, skill, city, and notice-period attributes first. Contact details will be shared only after a candidate explicitly accepts your intro request.</p>
+          <h2 className="text-lg font-medium">Zero Raw PII Scraping</h2>
+          <p className="text-sm text-muted-foreground">Review anonymized role, notice-period, CTC band, and practice-based voice score summaries first before requesting an intro.</p>
         </Card>
         <Card className="grid gap-2">
           <Users className="text-primary" size={20} />
           <h2 className="text-lg font-medium">Direct Company Hiring</h2>
-          <p className="text-sm text-muted-foreground">Built for genuine engineering, legal, operations, and product teams — never fee-charging placement agencies or resume-scraping brokers.</p>
+          <p className="text-sm text-muted-foreground">Built for genuine engineering, legal, operations, and product teams — never fee-charging placement agencies or resume brokers.</p>
         </Card>
       </div>
 
+      {/* 4-Field Submit a Role / Book Pilot Form */}
       <Card className="mb-6" data-testid="employer-inquiry-card">
         <div className="mb-4 flex items-center gap-2">
           <Building2 size={20} className="text-primary" />
-          <h2 className="text-xl font-medium">Join the Founding Pilot Waitlist</h2>
+          <h2 className="text-xl font-medium">Submit a Role / Book Pilot</h2>
         </div>
-        <form onSubmit={submit} className="grid gap-4" aria-label="Employer inquiry form">
+        <form onSubmit={submit} className="grid gap-4" aria-label="Employer pilot form">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="emp-co">Company name</Label>
-              <Input id="emp-co" required maxLength={100} value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} placeholder="e.g. Acme Technologies Pvt Ltd" />
-            </div>
-            <div>
-              <Label htmlFor="emp-email">Work email</Label>
+              <Label htmlFor="emp-email">Company work email</Label>
               <Input id="emp-email" required type="email" maxLength={120} value={f.workEmail} onChange={(e) => setF({ ...f, workEmail: e.target.value })} placeholder="hiring@company.com" />
             </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="emp-roles">Roles hiring</Label>
-              <Input id="emp-roles" required maxLength={160} value={f.roles} onChange={(e) => setF({ ...f, roles: e.target.value })} placeholder="e.g. Senior Backend Engineer, Legal Ops Manager" />
+              <Label htmlFor="emp-role">Role title</Label>
+              <Input id="emp-role" required maxLength={120} value={f.roleTitle} onChange={(e) => setF({ ...f, roleTitle: e.target.value })} placeholder="e.g. Senior Backend Engineer / Legal Ops Lead" />
             </div>
             <div>
-              <Label htmlFor="emp-vol">Hiring volume</Label>
-              <Select id="emp-vol" value={f.volume} onChange={(e) => setF({ ...f, volume: e.target.value })}>
-                {VOLUMES.map((v) => <option key={v} value={v}>{v}</option>)}
-              </Select>
+              <Label htmlFor="emp-ctc">CTC band</Label>
+              <Input id="emp-ctc" required maxLength={80} value={f.ctcBand} onChange={(e) => setF({ ...f, ctcBand: e.target.value })} placeholder="e.g. ₹18–28 LPA" />
+            </div>
+            <div>
+              <Label htmlFor="emp-url" hint="https:// link">Careers / ATS URL</Label>
+              <Input id="emp-url" type="url" maxLength={300} value={f.careersUrl} onChange={(e) => setF({ ...f, careersUrl: e.target.value })} placeholder="https://boards.greenhouse.io/yourcompany" />
             </div>
           </div>
           <div className="hidden" aria-hidden="true">
             <label>Website<input tabIndex={-1} autoComplete="off" name="website" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} /></label>
           </div>
-          <div>
-            <Label htmlFor="emp-notes" hint="optional">Location, notice period preference, or compensation band</Label>
-            <Textarea id="emp-notes" rows={3} maxLength={1200} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="e.g. Bengaluru / Remote India, 0–30 day joiners, ₹18–30 LPA" />
-          </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={!ok || state === 'sending'} data-testid="employer-submit">
-              {state === 'sending' ? 'Sending…' : 'Request pilot access'}
+              {state === 'sending' ? 'Submitting…' : 'Submit Role / Book Pilot'}
             </Button>
-            {state === 'sent' && <span role="status" className="inline-flex items-center gap-1.5 text-sm text-primary"><CheckCircle2 size={16} /> Inquiry received — we will reply to your work email.</span>}
+            {state === 'sent' && <span role="status" className="inline-flex items-center gap-1.5 text-sm text-primary"><CheckCircle2 size={16} /> Pilot request received — we will reply to your work email.</span>}
             {state === 'error' && <span role="alert" className="text-sm text-danger">{err}</span>}
           </div>
           <p className="text-xs text-muted-foreground">
-            {OWNER_EMAIL ? <>Prefer direct email? Write to <a className="text-primary underline" href={`mailto:${OWNER_EMAIL}?subject=JAOS%20Verified%20Hiring%20Inquiry`}>{OWNER_EMAIL}</a> from your company domain.</> : <>Need direct assistance? Reach us via our <a className="text-primary underline" href="/contact">Contact page</a> or <a className="text-primary underline" href="/feedback">Feedback form</a>.</>}
+            Submitted details (work email, role title, CTC band, careers URL) are stored in the owner&apos;s private inquiry Sheet solely to coordinate your pilot. Request deletion anytime via <a className="text-primary underline" href="/contact">Contact</a> or <a className="text-primary underline" href="/privacy">Privacy</a>.
+            {OWNER_EMAIL ? <> Or write directly to <a className="text-primary underline" href={`mailto:${OWNER_EMAIL}?subject=JAOS%20Verified%20Hiring%20Inquiry`}>{OWNER_EMAIL}</a>.</> : null}
           </p>
         </form>
       </Card>

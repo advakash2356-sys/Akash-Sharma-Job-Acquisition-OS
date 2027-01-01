@@ -1,6 +1,6 @@
 import EarlyAccessNote from '../components/EarlyAccessNote';
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, FileSearch, FileText, Gauge, Landmark, Lock, Mail, Menu, Route, ScanSearch, ShieldAlert, Sun, Moon, TrendingUp, Download, X } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, FileSearch, FileText, Gauge, Landmark, Lock, Mail, Menu, Route, ScanSearch, ShieldAlert, Sun, Moon, TrendingUp, Download, X } from 'lucide-react';
 
 import { COPYRIGHT, CREDIT, PROOF, SITE_URL } from '../lib/brand';
 import { track } from '../lib/analytics';
@@ -66,7 +66,10 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
   const root = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const moreWrapRef = useRef<HTMLDivElement>(null);
   const closeMenu = (returnFocus = false) => {
     setMenuOpen(false);
     if (returnFocus) requestAnimationFrame(() => menuBtnRef.current?.focus());
@@ -79,6 +82,14 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
     return () => { document.body.classList.remove('body-scroll-lock'); window.removeEventListener('keydown', onKey); };
   }, [menuOpen]);
   useEffect(() => { track('landing_view'); }, []);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMoreOpen(false); requestAnimationFrame(() => moreBtnRef.current?.focus()); } };
+    const onClick = (e: MouseEvent) => { if (moreWrapRef.current && !moreWrapRef.current.contains(e.target as Node)) setMoreOpen(false); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onClick);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', onClick); };
+  }, [moreOpen]);
 
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -91,30 +102,70 @@ export default function Landing({ dark, toggleTheme, enter }: { dark: boolean; t
     return () => { dead = true; (window as any).cancelIdleCallback?.(h); stop(); window.removeEventListener('scroll', onScroll); };
   }, []);
 
+  const moreKits = [
+    { href: '/gov-jobs', label: 'Government Jobs (36 States/UTs)' },
+    { href: '/voice-practice', label: 'Voice Interview Practice' },
+    { href: '/remote-kit', label: 'Remote-Ready India Kit (LUT/44ADA)' },
+    { href: '/h1b-sprint', label: 'H-1B 60-Day Sprint' },
+    { href: '/app', label: 'Application Tracker & CEO Dashboard' },
+    { href: '/employers', label: 'For Employers' },
+  ];
+
   const nav = (
     <header className="fixed inset-x-0 top-4 z-50 flex flex-col items-center px-4">
-      <nav className={`nav-pill-glass relative z-50 flex w-full max-w-3xl items-center justify-between rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(28,22,18,0.38)]' : 'shadow-[0_4px_20px_-8px_rgba(28,22,18,0.22)]'}`} aria-label="Primary">
+      <nav className={`nav-pill-glass relative z-50 flex w-full max-w-5xl items-center justify-between gap-2 rounded-full px-3 py-2 pl-5 transition-shadow ${scrolled ? 'shadow-[0_10px_40px_-10px_rgba(28,22,18,0.38)]' : 'shadow-[0_4px_20px_-8px_rgba(28,22,18,0.22)]'}`} aria-label="Primary">
         <span className="display text-xl whitespace-nowrap">Job Acquisition OS</span>
-        <div className="hidden items-center gap-5 text-sm sm:flex">
-          <a href="#path" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">The path</a>
-          <a href="#tools" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">Toolkit</a>
-          <a href="#private" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">Privacy</a>
-          <a href="/employers" className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 hover:text-primary">For Employers</a>
+        <div className="hidden items-center gap-3 text-sm lg:flex" data-testid="primary-4-pillars">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <a href="/app" onClick={(e) => { e.preventDefault(); enter(); }} className="inline-flex min-h-11 items-center whitespace-nowrap px-1.5 font-medium hover:text-primary">Direct Jobs</a>
+            <a href="/gov-jobs" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-full border border-border/80 px-2 text-xs text-muted-foreground hover:text-primary">Gov</a>
+          </span>
+          <a href="/scam-shield" className="inline-flex min-h-11 items-center whitespace-nowrap px-1.5 hover:text-primary">Scam Shield</a>
+          <a href="/offer-shield" className="inline-flex min-h-11 items-center whitespace-nowrap px-1.5 hover:text-primary">Offer Shield</a>
+          <a href="/voice-practice" className="inline-flex min-h-11 items-center whitespace-nowrap px-1.5 hover:text-primary">Verified Profile</a>
+          <div ref={moreWrapRef} className="relative">
+            <button
+              ref={moreBtnRef}
+              type="button"
+              onClick={() => setMoreOpen((o) => !o)}
+              aria-expanded={moreOpen}
+              aria-haspopup="menu"
+              data-testid="more-tools-btn"
+              className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap px-1.5 text-muted-foreground hover:text-primary cursor-pointer"
+            >
+              More tools &amp; kits <ChevronDown size={14} className={moreOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />
+            </button>
+            {moreOpen && (
+              <div role="menu" data-testid="more-tools-menu" className="absolute right-0 mt-2 w-64 rounded-2xl border border-border bg-card-solid p-2 shadow-[0_20px_50px_-12px_rgba(28,22,18,0.45)]">
+                {moreKits.map((k) => (
+                  <a key={k.href} role="menuitem" href={k.href} onClick={() => setMoreOpen(false)} className="flex min-h-10 items-center rounded-xl px-3 text-sm text-foreground hover:bg-muted">
+                    {k.label}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted cursor-pointer">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
+          <a href="/employers" data-testid="top-right-employers-btn" className="hidden min-h-11 shrink-0 whitespace-nowrap rounded-full border border-border px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted lg:inline-flex lg:items-center">For Employers</a>
           <button type="button" onClick={enter} className="hidden min-h-11 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer sm:inline-flex sm:items-center">Open workspace</button>
-          <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} data-testid="landing-menu-btn" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted cursor-pointer sm:hidden">{menuOpen ? <X size={18} /> : <Menu size={18} />}</button>
+          <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} data-testid="landing-menu-btn" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted cursor-pointer lg:hidden">{menuOpen ? <X size={18} /> : <Menu size={18} />}</button>
         </div>
       </nav>
       {menuOpen && (
         <>
-          <div data-testid="landing-mobile-scrim" onClick={() => closeMenu(true)} aria-hidden="true" className="fixed inset-0 z-40 bg-[#0d0b0a]/85 backdrop-blur-md sm:hidden" />
-          <div data-testid="landing-mobile-drawer" className="drawer-in relative z-50 mt-2 grid w-full max-w-3xl gap-1 rounded-3xl border border-border bg-card-solid p-3 shadow-[0_20px_50px_-12px_rgba(28,22,18,0.55)] sm:hidden" role="navigation" aria-label="Mobile navigation">
-            <a href="#path" onClick={() => closeMenu(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">The path</a>
-            <a href="#tools" onClick={() => closeMenu(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Toolkit</a>
-            <a href="#private" onClick={() => closeMenu(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Privacy</a>
-            <a href="/employers" onClick={() => closeMenu(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">For Employers</a>
+          <div data-testid="landing-mobile-scrim" onClick={() => closeMenu(true)} aria-hidden="true" className="fixed inset-0 z-40 bg-[#0d0b0a]/85 backdrop-blur-md lg:hidden" />
+          <div data-testid="landing-mobile-drawer" className="drawer-in relative z-50 mt-2 grid w-full max-w-3xl gap-1 rounded-3xl border border-border bg-card-solid p-3 shadow-[0_20px_50px_-12px_rgba(28,22,18,0.55)] lg:hidden" role="navigation" aria-label="Mobile navigation">
+            <div className="px-3 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Core Pillars</div>
+            <a href="/app" onClick={(e) => { e.preventDefault(); closeMenu(false); enter(); }} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Direct Jobs</a>
+            <a href="/scam-shield" onClick={() => closeMenu(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Scam Shield</a>
+            <a href="/offer-shield" onClick={() => closeMenu(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Offer Shield</a>
+            <a href="/voice-practice" onClick={() => closeMenu(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm font-medium text-foreground hover:bg-muted">Verified Profile</a>
+            <div className="mt-1 border-t border-border px-3 pt-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">More tools &amp; kits</div>
+            {moreKits.map((k) => (
+              <a key={k.href} href={k.href} onClick={() => closeMenu(false)} className="flex min-h-11 items-center rounded-2xl px-4 text-sm text-foreground/90 hover:bg-muted">{k.label}</a>
+            ))}
             <button type="button" onClick={() => { closeMenu(false); enter(); }} className="mt-1 flex min-h-12 items-center justify-center whitespace-nowrap rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer">Open workspace</button>
           </div>
         </>

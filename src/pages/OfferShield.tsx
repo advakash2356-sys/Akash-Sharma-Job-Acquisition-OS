@@ -70,12 +70,15 @@ function CopyHrEmailButton({ clauses, variablePct = 0, testId }: { clauses: Clau
 
 function PeakAnxietyCard({ clauses, variablePct = 0, onFeedback }: { clauses: Clause[]; variablePct?: number; onFeedback?: () => void }) {
   const cfg = MONETIZATION.offerShield;
+  const lawyer = MONETIZATION.partners.employmentLawyer;
   if (!cfg.enabled) return null;
   const highRisk = getHighRiskClauses(clauses);
   const hasVarGap = variablePct >= 15;
   if (!highRisk.length && !hasVarGap) return null;
+  const hasLegalClause = highRisk.some((c) => /bond|non-compete|original documents|liquidated damages/i.test(c.kind));
+
   return (
-    <div className="rounded-xl border border-primary/40 bg-primary/5 p-3.5 text-sm grid gap-2" data-testid="offer-peak-anxiety-card">
+    <div className="rounded-xl border border-primary/40 bg-primary/5 p-3.5 text-sm grid gap-2.5" data-testid="offer-peak-anxiety-card">
       {highRisk.length > 0 ? (
         <>
           <div className="font-medium text-foreground">High-risk clauses detected ({highRisk.length}) — negotiate before you sign</div>
@@ -85,19 +88,27 @@ function PeakAnxietyCard({ clauses, variablePct = 0, onFeedback }: { clauses: Cl
         <div className="font-medium text-foreground">Hidden variable-pay gap detected ({variablePct}% variable) — negotiate fixed pay before you sign</div>
       )}
       <p className="text-xs font-medium text-foreground" data-testid="offer-roi-cta">{cfg.roiHeadline}</p>
+      <ul className="grid gap-0.5 text-xs text-muted-foreground">
+        {cfg.proFeatures.map((feat) => <li key={feat}>• {feat}{!cfg.tripwire.url ? ' (coming with Pro)' : ''}</li>)}
+      </ul>
       <div className="flex flex-wrap gap-2">
         {cfg.tripwire.enabled && (cfg.tripwire.url ? (
-          <a href={cfg.tripwire.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-90">{cfg.tripwire.label}</a>
+          <a href={cfg.tripwire.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:opacity-90">{cfg.tripwire.label}</a>
         ) : (
           <Button size="sm" onClick={onFeedback}>{cfg.tripwire.label}</Button>
         ))}
-        {cfg.careerCoachReferral.enabled && (cfg.careerCoachReferral.url ? (
-          <a href={cfg.careerCoachReferral.url} target="_blank" rel="sponsored noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3.5 text-xs font-medium hover:bg-muted">{cfg.careerCoachReferral.label}</a>
-        ) : (
-          <Button size="sm" variant="outline" onClick={onFeedback}>{cfg.careerCoachReferral.label}</Button>
-        ))}
+        {cfg.careerCoachReferral.enabled && cfg.careerCoachReferral.url && (
+          <a href={cfg.careerCoachReferral.url} target="_blank" rel="sponsored noopener noreferrer" className="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg border border-border px-3.5 text-xs font-medium hover:bg-muted">{cfg.careerCoachReferral.label}</a>
+        )}
       </div>
-      {(!cfg.tripwire.url || !cfg.careerCoachReferral.url) && <p className="text-xs text-muted-foreground">{cfg.tripwire.comingSoonNote}</p>}
+      {!cfg.tripwire.url && <p className="text-xs text-muted-foreground">{cfg.tripwire.comingSoonNote}</p>}
+      {hasLegalClause && lawyer.url && (
+        <div className="mt-1 rounded-lg border border-border bg-card-solid p-3 text-xs grid gap-1.5" data-testid="offer-lawyer-partner-card">
+          <div className="font-medium text-foreground">{lawyer.heading}</div>
+          <p className="text-muted-foreground">{lawyer.description}</p>
+          <a href={lawyer.url} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center font-medium text-primary underline">{lawyer.ctaLabel} ↗</a>
+        </div>
+      )}
     </div>
   );
 }
