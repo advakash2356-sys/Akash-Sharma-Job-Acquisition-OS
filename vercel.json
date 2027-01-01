@@ -132,6 +132,15 @@
           "value": "https://akash-sharma-job-acquisition-os.vercel.app"
         }
       ]
+    },
+    {
+      "source": "/api/status",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, s-maxage=60, stale-while-revalidate=300"
+        }
+      ]
     }
   ],
   "rewrites": [
