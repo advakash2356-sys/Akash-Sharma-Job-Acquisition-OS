@@ -2,7 +2,13 @@
  * Direct-employer jobs (JAOS v2): region eligibility, agency filter, hiring velocity, badges, role synonyms,
  * keyword coverage, pre-flight dealbreakers and shareable filter URLs. Clean-room, Akash Sync Agent.
  */
-export interface DJob { id: string; company: string; title: string; location: string; remote: boolean; department: string; url: string; postedAt?: string; updatedAt?: string; firstSeenAt: string; lastSeenAt: string; removedAt?: string; baseline?: boolean; text: string; ats: string; region: "india" | "remote" | "gov"; why: string; employmentType?: string }
+export interface DJob { id: string; company: string; title: string; location: string; remote: boolean; department: string; url: string; postedAt?: string; updatedAt?: string; firstSeenAt: string; lastSeenAt: string; removedAt?: string; baseline?: boolean; repostCount?: number; text: string; ats: string; region: "india" | "remote" | "gov"; why: string; employmentType?: string }
+
+/** Stable normalized (company, title, location) key for tracking firstSeenAt & repostCount across snapshots. */
+export function normalizedJobKey(j: { company: string; title: string; location: string }): string {
+  const norm = (v: string) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return `${norm(j.company)}|${norm(j.title)}|${norm(j.location)}`;
+}
 
 const INDIA = /\b(india|bengaluru|bangalore|mumbai|pune|hyderabad|chennai|delhi|new delhi|gurugram|gurgaon|noida|kolkata|ahmedabad|jaipur|kochi|chandigarh|indore|coimbatore|trivandrum|thiruvananthapuram|mysore|mysuru|vadodara|nagpur|lucknow|bhubaneswar)\b/i;
 const OPEN_REMOTE = /\b(anywhere|worldwide|global|apac|asia|emea|india)\b/i;
@@ -31,13 +37,50 @@ export const changedAt = (j: DJob) => j.updatedAt || j.postedAt || (j.baseline ?
 export const startedAt = (j: DJob) => j.postedAt || (j.baseline ? undefined : j.firstSeenAt);
 
 /** Badges. "Direct portal" is true for every ATS job; we cannot check LinkedIn or Naukri, so we never claim "not on LinkedIn". */
+export function isStaleOrReposted(j: DJob, now = Date.now()): { stale: boolean; reason: string } {
+  const reposts = j.repostCount ?? 0;
+  if (reposts >= 3) {
+    return { stale: true, reason: `Reposted ${reposts} times across snapshots (>= 3 reposts threshold)` };
+  }
+  const c = changedAt(j);
+  if (c) {
+    const ageDays = Math.floor((now - Date.parse(c)) / D);
+    if (now - Date.parse(c) > 30 * D) {
+      return { stale: true, reason: `Open / unchanged for ${ageDays} days (> 30 days threshold)` };
+    }
+  }
+  return { stale: false, reason: "" };
+}
+
+/** Candidate-intelligence badges with accurate tooltips explaining each rule. */
 export function badges(j: DJob, all: DJob[], now = Date.now()): { id: string; label: string; why: string }[] {
   const b: { id: string; label: string; why: string }[] = [];
-  const s = startedAt(j); if (s && now - Date.parse(s) < D) b.push({ id: "fresh", label: "Fresh (<24h)", why: j.postedAt ? "Posted " + j.postedAt.slice(0, 16).replace("T", " ") + " UTC per the employer's board" : "First seen by our ingest under 24h ago" });
-  if (j.region !== "gov") b.push({ id: "direct", label: "Direct portal, not verified elsewhere", why: "From " + j.company + "'s own " + j.ats + " job board. We do not check LinkedIn or Naukri, so we don't claim it is missing there." });
+  const s = startedAt(j);
+  if (s && now - Date.parse(s) < D) {
+    b.push({
+      id: "fresh",
+      label: j.region !== "gov" ? "Fresh < 24h · Direct portal" : "Fresh < 24h · Official notice",
+      why: j.postedAt
+        ? "Posted " + j.postedAt.slice(0, 16).replace("T", " ") + " UTC on the employer's own board (< 24h ago)"
+        : "First seen in our snapshot under 24 hours ago",
+    });
+  }
+  if (j.region !== "gov" && !isAgency(j.company)) {
+    b.push({
+      id: "direct",
+      label: "Direct employer · No consultancy",
+      why: "Fetched directly from " + j.company + "'s own " + j.ats + " job board (not a staffing agency or consultancy).",
+    });
+  }
   const dept = (j.department || "").trim();
-  if (dept) { const n = all.filter((x) => !x.removedAt && x.company === j.company && x.department === dept && (() => { const t = startedAt(x); return !!t && now - Date.parse(t) <= 7 * D; })()).length; if (n >= 3) b.push({ id: "surge", label: "Team Surge", why: n + " roles in " + dept + " opened in the last 7 days" }); }
-  const c = changedAt(j); if (c && now - Date.parse(c) > 35 * D) b.push({ id: "stale", label: "Stale / Ghost risk", why: "Unchanged for " + Math.floor((now - Date.parse(c)) / D) + " days" });
+  if (dept) {
+    const n = all.filter((x) => !x.removedAt && x.company === j.company && x.department === dept && (() => { const t = startedAt(x); return !!t && now - Date.parse(t) <= 7 * D; })()).length;
+    if (n >= 3) b.push({ id: "surge", label: "Team Surge", why: n + " roles in " + dept + " opened in the last 7 days" });
+  }
+  const st = isStaleOrReposted(j, now);
+  if (st.stale) {
+    b.push({ id: "stale", label: "Stale / reposted (ghost risk)", why: st.reason });
+  }
   return b;
 }
 
@@ -91,7 +134,7 @@ export function applyFilters(jobs: DJob[], f: Filters, now = Date.now()): DJob[]
     if (j.removedAt) return false; if (f.region !== "all" && j.region !== f.region) return false;
     if (f.direct && j.region === "gov") return false; if (f.noAgency && isAgency(j.company)) return false;
     if (f.fresh) { const s = startedAt(j); if (!s || now - Date.parse(s) > (f.fresh === "24h" ? D : 7 * D)) return false; }
-    if (f.noStale) { const c = changedAt(j); if (c && now - Date.parse(c) > 35 * D) return false; }
+    if (f.noStale && isStaleOrReposted(j, now).stale) return false;
     return matchesQuery(j, terms);
   });
 }

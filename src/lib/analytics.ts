@@ -32,7 +32,7 @@ export function track(e: EventName) {
   } catch { /* never break the app for stats */ }
 }
 
-const SOURCES: readonly string[] = [...CHANNELS, 'share'];
+const SOURCES: readonly string[] = [...CHANNELS, 'share', 'card_scam', 'card_offer'];
 /** Where this visit came from, only if the link carried a known ref / utm_source (e.g. ?ref=instagram). */
 export function visitSource(search = location.search): { source: string; campaign: string } | null {
   const q = new URLSearchParams(search);
