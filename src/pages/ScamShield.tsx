@@ -6,6 +6,7 @@ import { ShieldAlert, Share2, Download, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, Input, Label, PageHeader, Textarea } from '../components/ui';
 import { extractSenderDomain, normPhone, scanMessage, shareText, waLink, type ScamResult } from '../lib/scamShield';
 import { CREDIT } from '../lib/brand';
+import { VerdictShareCard } from '../components/VerdictShareCard';
 import { checkCin, checkGstin, lookups } from '../lib/employerCheck';
 import { CAP_WITH_GST, RA_LINK, SOURCES as AGENT_SOURCES, checkAgent, type AgentResult } from '../lib/agentCheck';
 import { OFFER_ACCEPT, readOfferFile } from '../lib/docText';
@@ -122,6 +123,22 @@ export default function ScamShield() {
           <Button variant="outline" onClick={() => downloadText('job-offer-check.txt', report(r))} data-testid="scam-download"><Download size={15} /> Download report</Button>
           <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm" href={mailtoLink('Job offer check: ' + r.verdict, report(r))} data-testid="scam-mailto"><Mail size={15} /> Email it</a></div>
         <p className="text-xs text-muted-foreground">"Email it" opens your own email app with a short summary; nothing is sent by us. To send the full report, download it and attach the file yourself.</p>
+        {(() => {
+          const redCount = r.signs.filter((s) => s.level === 'red').length;
+          const amberCount = r.signs.filter((s) => s.level === 'amber').length;
+          const riskScore = Math.min(100, redCount * 30 + amberCount * 15 + (r.verdict === 'red' ? 15 : 0));
+          return (
+            <VerdictShareCard
+              input={{
+                kind: 'scam',
+                verdict: r.verdict === 'red' ? 'high' : r.verdict === 'amber' ? 'medium' : 'low',
+                riskScore,
+                redFlagCount: redCount,
+                cautionCount: amberCount,
+              }}
+            />
+          );
+        })()}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3.5 py-2.5 text-sm" data-testid="scam-save-cta">
           <span>Want to keep a history of checked HR messages &amp; recruiters?</span>
           <Button size="sm" variant="outline" onClick={() => app?.go('overview')}>Save this audit to your free account</Button>

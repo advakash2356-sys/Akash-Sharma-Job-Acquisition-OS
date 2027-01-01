@@ -1,7 +1,7 @@
 // JAOS v2 ATS + gov shard ingest core, shared by scripts/ingest-ats.mjs (local/CI) and the daily Vercel cron (api/gov/ingest?part=ats). Clean-room, Akash Sync Agent.
 import { gzipSync, gunzipSync } from "node:zlib";
 import { fetchCompany, UA_ATS, type Company, type Fetcher } from "./ats/connectors.js";
-import { classifyRegion } from "../src/lib/directJobs.js";
+import { classifyRegion, normalizedJobKey } from "../src/lib/directJobs.js";
 import { httpsUrl } from "../src/lib/urlGuard.js";
 export const KEEP_REMOVED_DAYS = 30;
 export type Row = Record<string, any>;
@@ -41,6 +41,14 @@ export async function runAts(o: { companies: Company[]; prev: Map<string, Row>; 
     try { return await Promise.race([job, timer]); } finally { clearTimeout(t); }
   });
   const prev = o.prev, firstRun = prev.size === 0;
+  const prevByKey = new Map<string, Row>();
+  for (const p of prev.values()) {
+    const k = normalizedJobKey({ company: p.company, title: p.title, location: p.location });
+    const existing = prevByKey.get(k);
+    if (!existing || String(p.firstSeenAt || "") < String(existing.firstSeenAt || "")) {
+      prevByKey.set(k, p);
+    }
+  }
   const cur = new Map<string, Row>(); const excluded: Record<string, number> = {}; const perConnector: Row = {}; const perCompany: Row[] = [];
   for (const r of results) {
     const pc = (perConnector[r.meta.ats] ||= { companies: 0, companiesOk: 0, jobsFetched: 0, jobsKept: 0, errors: 0 });
@@ -50,8 +58,16 @@ export async function runAts(o: { companies: Company[]; prev: Map<string, Row>; 
       if (!httpsUrl(j.url)) continue;
       const c = classifyRegion(j.location, j.remote, j.title); const reason = c.why.split(" (")[0];
       if (!c.region) { excluded[reason] = (excluded[reason] || 0) + 1; continue; }
-      const p = prev.get(j.id); kept++;
-      cur.set(j.id, { ...j, region: c.region, why: c.why, firstSeenAt: p?.firstSeenAt || NOW_ISO, baseline: p ? p.baseline : firstRun || undefined, lastSeenAt: NOW_ISO, removedAt: undefined });
+      const p = prev.get(j.id);
+      const nk = normalizedJobKey({ company: j.company, title: j.title, location: j.location });
+      const pk = prevByKey.get(nk);
+      const basePrev = p || pk;
+      const wasRemovedAndReturned = Boolean(p?.removedAt);
+      const isNewIdRepost = !p && Boolean(pk && pk.id !== j.id);
+      const prevReposts = Number(basePrev?.repostCount || 0);
+      const repostCount = wasRemovedAndReturned || isNewIdRepost ? prevReposts + 1 : prevReposts;
+      kept++;
+      cur.set(j.id, { ...j, region: c.region, why: c.why, firstSeenAt: basePrev?.firstSeenAt || NOW_ISO, baseline: basePrev ? basePrev.baseline : firstRun || undefined, repostCount, lastSeenAt: NOW_ISO, removedAt: undefined });
     }
     pc.jobsKept += kept; perCompany.push({ company: r.meta.company, ats: r.meta.ats, status: r.meta.status, fetched: r.jobs.length, kept, errors: r.errors, ms: r.meta.ms, droppedUrls: r.meta.droppedUrls || 0 });
   }

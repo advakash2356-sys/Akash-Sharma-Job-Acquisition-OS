@@ -6,6 +6,7 @@ import { resumeFacts } from '../lib/gov/resumeMatch';
 import { httpsUrl, publicHttpsUrl } from '../lib/urlGuard';
 import { makeSnapshot } from '../lib/snapshot';
 import { applyFilters, badges, DEFAULT_FILTERS, filtersFromHash, filtersToHash, hiringVelocity, isAgency, keywordCoverage, preflight, expandQuery, type DJob, type Filters } from '../lib/directJobs';
+import { downloadText } from '../lib/exportResult';
 
 /** Direct-employer jobs from committed gzip shards (public/data/jobs-*.json.gz). Filtering runs in the browser. Akash Sync Agent. */
 type Shard = { generatedAt?: string; jobs: DJob[] };
@@ -34,7 +35,35 @@ export default function DirectJobs() {
   const { profile, setJobs } = useApp();
   const [all, setAll] = useState<DJob[] | null>(null); const [gen, setGen] = useState('');
   const [f, setF] = useState<Filters>(() => (location.hash.includes('?') ? filtersFromHash(location.hash) : DEFAULT_FILTERS));
-  const [pre, setPre] = useState<DJob | null>(null); const [copied, setCopied] = useState(false); const [limit, setLimit] = useState(30);
+  const [pre, setPre] = useState<DJob | null>(null); const [copied, setCopied] = useState(false); const [freshCopied, setFreshCopied] = useState(false); const [limit, setLimit] = useState(30);
+  const [waitOpen, setWaitOpen] = useState(false); const [waitContact, setWaitContact] = useState(''); const [waitState, setWaitState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle'); const [waitErr, setWaitErr] = useState('');
+  const freshTodayUrl = () => location.origin + '/' + filtersToHash({ ...f, fresh: '24h', direct: true, noAgency: true, noStale: true });
+  const copyFreshLink = async () => { try { await navigator.clipboard.writeText(freshTodayUrl()); setFreshCopied(true); setTimeout(() => setFreshCopied(false), 2000); } catch { /* ignore */ } };
+  const downloadDailyIcs = () => {
+    const dt = new Date().toISOString().slice(0, 10).replace(/-/g, '') + 'T090000';
+    const ics = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Job Acquisition OS//Daily Fresh Jobs//EN',
+      'BEGIN:VEVENT', 'UID:jaos-fresh-daily@job-acquisition-os', `DTSTART:${dt}`, 'RRULE:FREQ=DAILY',
+      'SUMMARY:Check Fresh <24h Direct-ATS Jobs (Job Acquisition OS)',
+      `DESCRIPTION:Open your saved Fresh Today filter: ${freshTodayUrl()}`,
+      `URL:${freshTodayUrl()}`, 'END:VEVENT', 'END:VCALENDAR',
+    ].join('\r\n');
+    downloadText('jaos-daily-fresh-jobs.ics', ics);
+  };
+  const submitWaitlist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!waitContact.trim() || waitState === 'sending') return;
+    setWaitState('sending'); setWaitErr('');
+    try {
+      const r = await fetch('/api/feedback', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Daily Alert Waitlist', email: waitContact.includes('@') ? waitContact.trim() : '', page: 'Direct Jobs Alert Waitlist', message: `[Daily Fresh Alert Waitlist] Contact: ${waitContact.trim()} | Role filter: ${f.q || 'All'} | Region: ${f.region}`, elapsedMs: 3000 }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not join waitlist.');
+      setWaitState('sent'); setWaitContact('');
+    } catch (er: any) { setWaitState('error'); setWaitErr(er?.message || 'Could not join waitlist.'); }
+  };
   useEffect(() => { Promise.all(['jobs-india.json.gz', 'jobs-remote.json.gz', 'jobs-gov.json.gz'].map(loadShard)).then((s) => { setAll(s.flatMap((x) => x.jobs || [])); setGen(s.map((x) => x.generatedAt).filter(Boolean).sort()[0] || ''); }); }, []);
   useEffect(() => { const h = filtersToHash(f); if (location.hash !== h) history.replaceState(null, '', h); }, [f]);
   const { shown, ms } = useMemo(() => { const t = performance.now(); const s = all ? applyFilters(all, f) : []; return { shown: s, ms: performance.now() - t }; }, [all, f]);
@@ -62,6 +91,25 @@ export default function DirectJobs() {
         {([['direct', 'Direct portals only'], ['noAgency', 'Direct employers only (hide agencies)'], ['noStale', 'Hide stale / ghost risk']] as const).map(([k, l]) => (
           <label key={k} className={'inline-flex items-center gap-2 rounded-full border border-border px-3 text-sm ' + H44}><input type="checkbox" data-testid={'dj-' + k} className="h-5 w-5" checked={f[k]} onChange={(e) => set({ [k]: e.target.checked } as any)} />{l}</label>))}
         <Button variant="outline" className={H44} onClick={share} data-testid="dj-share">{copied ? 'Link copied' : 'Copy link to these filters'}</Button>
+      </div>
+      <div className="mt-3 rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs grid gap-2" data-testid="daily-fresh-alert-bar">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-medium text-foreground">Daily Fresh Direct-ATS Alert (Free &amp; Honest)</span>
+          <span className="text-muted-foreground">No automated email/WhatsApp blasts are sent yet — use these free instant tools or join the waitlist</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={copyFreshLink} data-testid="dj-copy-fresh-link">{freshCopied ? 'Fresh Today link copied' : 'Copy "Fresh Today" link'}</Button>
+          <Button size="sm" variant="outline" onClick={downloadDailyIcs} data-testid="dj-download-ics">Download daily reminder (.ics)</Button>
+          <Button size="sm" variant="ghost" onClick={() => setWaitOpen((o) => !o)} data-testid="dj-waitlist-toggle">{waitOpen ? 'Hide waitlist' : 'Join the daily alert waitlist'}</Button>
+        </div>
+        {waitOpen && (
+          <form onSubmit={submitWaitlist} className="mt-1 flex flex-wrap items-center gap-2" data-testid="dj-waitlist-form">
+            <Input aria-label="Email or WhatsApp for waitlist" value={waitContact} onChange={(e) => setWaitContact(e.target.value)} placeholder="Your email (to notify when daily digests launch)" className="max-w-xs h-9 text-xs" required />
+            <Button size="sm" type="submit" disabled={waitState === 'sending'}>{waitState === 'sending' ? 'Joining…' : 'Join waitlist'}</Button>
+            {waitState === 'sent' && <span role="status" className="text-primary font-medium">Added to waitlist — we will notify you when daily digests launch.</span>}
+            {waitState === 'error' && <span role="alert" className="text-danger">{waitErr}</span>}
+          </form>
+        )}
       </div>
       {syn.length > 1 && <p className="mt-2 text-xs text-muted-foreground" data-testid="dj-syn">Also searching: {syn.slice(1, 9).join(', ')}{syn.length > 9 ? '…' : ''}</p>}
       <p className="mt-2 text-xs text-muted-foreground" role="status"><span data-testid="dj-count">{all ? shown.length : '…'}</span> of {all?.filter((j) => !j.removedAt).length ?? '…'} open jobs · filtered in <span data-testid="dj-ms">{ms.toFixed(1)}</span> ms on this device</p>
