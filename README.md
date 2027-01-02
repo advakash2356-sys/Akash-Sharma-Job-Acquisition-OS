@@ -160,3 +160,7 @@ Credits: outscal/OpenJobs and career-ops-hq/career-ops (MIT), srbhr/Resume-Match
 - **Add a company career page:** POST /api/gov/ats detects the job board from a pasted link and calls only that board's fixed public API host (never the pasted URL itself), 6 lookups per minute per IP, nothing stored. Only https links to public websites are accepted: http, IP-address, localhost, internal-suffix, credentialed and non-443 links are refused with a generic message (the link is not echoed back, not fetched and not queued), checked in the browser and again on the server; the server's fetcher also blocks private, loopback, link-local and metadata IPs at connect time and re-validates every redirect.
 - **Job links:** only https job URLs are kept at ingest and rendered (data:, javascript:, http: and credentialed URLs are dropped; the count is reported as droppedUrls).
 - **Resume snapshots:** saving a resume snapshot with a job needs the optional CV-storage consent; each snapshot carries that consent's expiry date and is purged automatically (on load, hourly, on focus, and when consent changes) when consent is withdrawn or expires.
+
+## Google AI Studio Build & Dual-Runtime Sync
+
+This repository runs identically on **Vercel** and **Google AI Studio Build** without manual compatibility edits. See [docs/AI_STUDIO.md](docs/AI_STUDIO.md) for the env-aware adapters (Analytics, Blob, Database, Allowed Origins) and environment variables.

@@ -1,10 +1,18 @@
 import { ApiError } from "./handlers.js";
 
-// Small, honest abuse guards shared by the Vercel functions and the dev server.
-const ORIGIN_OK = /^(https:\/\/akash-sharma-job-acquisition-os\.vercel\.app|https:\/\/akash-sharma-job-acquisition-[a-z0-9-]+-akash-sync-agent\.vercel\.app|http:\/\/localhost(:\d+)?|http:\/\/127\.0\.0\.1(:\d+)?)$/;
+// Small, honest abuse guards shared by the Vercel functions and the Express / AI Studio server.
+// Strict anchored allowlist (never wildcard CORS with credentials):
+// - Production & Vercel preview deployments for Job Acquisition OS
+// - Local dev servers (localhost / 127.0.0.1)
+// - Google AI Studio Build preview origins (*.aistudio.google.com, *.run.app, *.googleusercontent.com, *.scf.usercontent.goog)
+const ORIGIN_OK = /^(https:\/\/akash-sharma-job-acquisition-os\.vercel\.app|https:\/\/akash-sharma-job-acquisition-[a-z0-9-]+\.vercel\.app|https:\/\/(?:[a-z0-9-]+\.)*aistudio\.google\.com|https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.run\.app|https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.googleusercontent\.com|https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.scf\.usercontent\.goog|http:\/\/localhost(:\d+)?|http:\/\/127\.0\.0\.1(:\d+)?)$/;
 const MAX_BODY = 200_000; // characters of JSON; a long resume plus a job description fits easily
 const AI_WINDOW_MS = 60_000, AI_MAX = 30; // AI calls per client per minute (best effort: in-memory per instance)
 const aiHits = new Map<string, number[]>();
+
+export function isAllowedOrigin(origin: string): boolean {
+  return ORIGIN_OK.test(String(origin || ""));
+}
 
 // Trust Vercel-set headers ONLY on Vercel (where the edge overwrites them); locally prefer socket remoteAddress so spoofed headers cannot bypass rate limits.
 export const clientIp = (h: any, fallback?: string) => {
@@ -17,10 +25,10 @@ export const clientIp = (h: any, fallback?: string) => {
   return xff[xff.length - 1] || "anon";
 };
 
-/** Browsers send Origin on POST: only this site (and its previews / local dev) may call the API from a web page. */
+/** Browsers send Origin on POST: only this site (and its Vercel / AI Studio previews / local dev) may call the API from a web page. */
 export function checkOrigin(h: any) {
   const o = h?.origin;
-  if (o && !ORIGIN_OK.test(String(o))) throw new ApiError(403, "This API only serves the Job Acquisition OS site.", "BAD_ORIGIN");
+  if (o && !isAllowedOrigin(String(o))) throw new ApiError(403, "This API only serves the Job Acquisition OS site.", "BAD_ORIGIN");
 }
 export function checkBody(body: unknown) {
   let n = 0; try { n = JSON.stringify(body ?? {}).length; } catch { n = MAX_BODY + 1; }

@@ -5,8 +5,7 @@
 // Akash Sync Agent.
 
 import { createHash, createHmac } from 'node:crypto';
-import { Pool } from 'pg';
-import { del, list, put } from '@vercel/blob';
+import type { Pool as PgPool } from 'pg';
 import { decryptField, encryptField } from '../api/_lib/cryptoVault.js';
 import {
   DEFAULT_GOAL,
@@ -80,11 +79,12 @@ function signAuditEntry(userKey: string, entry: DpdpAuditEntry): string {
 
 // ── 1. Postgres Pool + Auto-Bootstrap ────────────────────────────────────────
 
-let pgPool: Pool | null = null;
+let pgPool: PgPool | null = null;
 let pgBootstrapped = false;
 
-function getPgPool(): Pool {
+async function getPgPool(): Promise<PgPool> {
   if (!pgPool) {
+    const { Pool } = await import('pg');
     pgPool = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: 5,
@@ -178,14 +178,14 @@ CREATE TABLE IF NOT EXISTS ceo_sync_state (
 );
 `;
 
-async function ensurePgBootstrap(pool: Pool): Promise<void> {
+async function ensurePgBootstrap(pool: PgPool): Promise<void> {
   if (pgBootstrapped) return;
   await pool.query(BOOTSTRAP_SQL);
   pgBootstrapped = true;
 }
 
 async function pgLoad(userKey: string): Promise<PersistedUserRecord> {
-  const pool = getPgPool();
+  const pool = await getPgPool();
   await ensurePgBootstrap(pool);
 
   const [appsRes, touchesRes, goalRes, consentRes, syncRes] = await Promise.all([
@@ -279,7 +279,7 @@ async function pgLoad(userKey: string): Promise<PersistedUserRecord> {
 }
 
 async function pgSave(userKey: string, rec: PersistedUserRecord): Promise<void> {
-  const pool = getPgPool();
+  const pool = await getPgPool();
   await ensurePgBootstrap(pool);
   const client = await pool.connect();
   try {
@@ -381,7 +381,7 @@ async function pgSave(userKey: string, rec: PersistedUserRecord): Promise<void> 
 }
 
 async function pgErase(userKey: string, erasureEntry: DpdpAuditEntry): Promise<void> {
-  const pool = getPgPool();
+  const pool = await getPgPool();
   await ensurePgBootstrap(pool);
   const client = await pool.connect();
   try {
@@ -411,6 +411,7 @@ const blobPath = (userKey: string) => `ceo-dashboard/${userKey}.enc`;
 
 async function blobLoad(userKey: string): Promise<PersistedUserRecord> {
   try {
+    const { list } = await import('@vercel/blob');
     const res = await list({ prefix: blobPath(userKey), limit: 1 });
     const match = res.blobs.find((b) => b.pathname === blobPath(userKey));
     if (!match) return emptyPersistedRecord();
@@ -431,6 +432,7 @@ async function blobLoad(userKey: string): Promise<PersistedUserRecord> {
 }
 
 async function blobSave(userKey: string, rec: PersistedUserRecord): Promise<void> {
+  const { put } = await import('@vercel/blob');
   const envelope = encryptField(JSON.stringify(rec), getVaultKey(), `ceo-dash:${userKey}`);
   await put(blobPath(userKey), envelope, {
     access: 'public', // ciphertext only (AES-256-GCM authenticated envelope)
@@ -443,6 +445,7 @@ async function blobSave(userKey: string, rec: PersistedUserRecord): Promise<void
 
 async function blobErase(userKey: string): Promise<void> {
   try {
+    const { list, del } = await import('@vercel/blob');
     const res = await list({ prefix: blobPath(userKey), limit: 5 });
     const urls = res.blobs.filter((b) => b.pathname === blobPath(userKey)).map((b) => b.url);
     if (urls.length > 0) await del(urls);

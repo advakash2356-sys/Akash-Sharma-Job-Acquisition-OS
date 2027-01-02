@@ -46,7 +46,8 @@ export default class ErrorBoundary extends React.Component<
           >
             Reload Page
           </button>
-          <a className="inline-flex min-h-11 items-center rounded-full border border-border px-5 py-2 text-sm" href="/feedback">Report it</a>
+          <a className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-border px-5 py-2 text-sm" href="/">Back to Home</a>
+          <a className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-border px-5 py-2 text-sm" href="/feedback">Report it</a>
         </div>
       </div>
     );
