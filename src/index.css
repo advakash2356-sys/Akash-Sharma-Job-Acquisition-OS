@@ -55,8 +55,8 @@
   --glass: rgba(24, 19, 16, 0.55);
 }
 
-html { color-scheme: light dark; }
-body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+html { color-scheme: light dark; overflow-x: clip; }
+body { background: var(--background); color: var(--foreground); overflow-x: clip; font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
 .dark body, html.dark { color-scheme: dark; }
 h1, h2, .display { font-family: var(--font-serif); letter-spacing: -0.02em; font-weight: 400; }
 .label { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 500; }
@@ -76,7 +76,7 @@ code, pre, .font-mono { font-feature-settings: "zero" 1; }
 .app-bg { position: fixed; inset: 0; z-index: -1; background: var(--background); }
 @media (min-width: 768px) { .app-bg::before { content: ""; position: absolute; inset: 0; background: url(/ridges-path-768.webp) center/cover; opacity: .10; } }
 .dark .app-bg::before { opacity: .22; }
-.app-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent, var(--background) 85%); }
+.app-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--background) 18%, transparent) 30%, color-mix(in srgb, var(--background) 62%, transparent) 62%, var(--background) 90%); }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .marquee-track { animation: marquee 38s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
@@ -165,3 +165,9 @@ code, pre, .font-mono { font-feature-settings: "zero" 1; }
 /* CSP-safe body scroll lock for mobile drawer + anchor clearance under fixed header */
 .body-scroll-lock { overflow: hidden; }
 section[id], #path, #tools, #private, #faq { scroll-margin-top: 88px; }
+
+/* Design Polish: hanging quote marks on blockquotes & keyboard skip link */
+blockquote { position: relative; padding-left: 1.125rem; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
+blockquote::before { content: "\201C"; position: absolute; left: -0.65em; top: -0.1em; font-family: var(--font-serif); font-size: 1.75em; line-height: 1; color: var(--muted-foreground); opacity: 0.65; }
+.skip-link { position: fixed; left: 1rem; top: -4rem; z-index: 60; border-radius: 9999px; background: var(--primary); color: var(--primary-foreground); padding: 0.625rem 1rem; font-size: 0.875rem; font-weight: 500; transition: top 150ms ease; }
+.skip-link:focus { top: 1rem; }

@@ -3,6 +3,7 @@ import { ingestHandler } from "../../server/govApi/ingest.js";
 import { atsHandler } from "../../server/govApi/ats.js";
 import { shardsHandler } from "../../server/govApi/shards.js";
 import { checkDomainHandler } from "../_lib/domainCheck.js";
+import { getStorageBackend } from "../../server/dashboardDb.js";
 
 const POLICY_VERSION = "2026-12-v2";
 
@@ -23,6 +24,8 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({
       ok: true,
       status: "healthy",
+      runtime: process.env.VERCEL === "1" ? "vercel" : "node",
+      storage: getStorageBackend(),
       policyVersion: POLICY_VERSION,
       timestamp: new Date().toISOString(),
     });

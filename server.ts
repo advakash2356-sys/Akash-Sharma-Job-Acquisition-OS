@@ -20,14 +20,30 @@ import { rateLimit, searchJobs } from "./server/jobsSearch.js";
 import { findJobs } from "./server/finder.js";
 import { handleAction, keyFromHeaders, allowPublicAiFromHeaders, serverKeyConfigured, freeAiAvailable, ApiError } from "./server/handlers.js";
 import { synthesizeInterviewerSpeech } from "./server/ttsService.js";
+import { checkDomainHandler } from "./api/_lib/domainCheck.js";
+import { getStorageBackend } from "./server/dashboardDb.js";
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  app.disable("x-powered-by");
+  const PORT = Number(process.env.PORT) || 3000;
+
+  // Baseline security headers for Express / AI Studio Build (no X-Frame-Options: DENY here so AI Studio preview iframe works; Vercel production enforces DENY via vercel.json).
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=(), usb=()");
+    next();
+  });
 
   app.use(express.json({ limit: "5mb" }));
 
-  app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.get("/api/health", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, status: "ok", runtime: process.env.VERCEL === "1" ? "vercel" : "node", storage: getStorageBackend(), timestamp: new Date().toISOString() });
+  });
+  app.all("/api/check-domain", (req, res) => checkDomainHandler(req, res));
+  app.all("/api/gov/check-domain", (req, res) => checkDomainHandler(req, res));
   app.get("/api/gov/postings", async (_req, res) => { try { res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600"); res.json(await govPostings()); } catch (e: any) { res.status(502).json({ error: e.message }); } });
   app.post("/api/gov/ats", (req, res) => atsHandler(req, res));
   app.get("/api/gov/shards", (req, res) => shardsHandler(req, res));
@@ -118,7 +134,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath, { dotfiles: "allow" }));
+    app.use(express.static(distPath, { dotfiles: "allow", redirect: false }));
     app.get("*", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });

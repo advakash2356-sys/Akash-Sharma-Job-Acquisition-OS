@@ -407,7 +407,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
     </nav>
   );
 
-  if (!inApp) return <ErrorBoundary><Suspense fallback={<div className="min-h-screen bg-[#0d0b0a]" />}><Landing dark={dark} toggleTheme={toggleTheme} enter={enter} /></Suspense></ErrorBoundary>;
+  if (!inApp) return <ErrorBoundary><Suspense fallback={<div role="status" aria-live="polite" aria-label="Loading Job Acquisition OS" className="grid min-h-[100svh] place-items-center bg-[#0d0b0a] text-sm text-[#b3a798]">Loading Job Acquisition OS…</div>}><Landing dark={dark} toggleTheme={toggleTheme} enter={enter} /></Suspense></ErrorBoundary>;
 
   // Account-gated pages require Google sign-in + compliance gate; public tools & info pages stay open with 4-pillar sidebar + lock icons.
   if (!user && !isPublic(page)) {
@@ -417,6 +417,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
 
   return (
     <Ctx.Provider value={{ profile, setProfile, jobs, setJobs, page, go, selectedJobId, hasResume, user }}>
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <div className="app-bg" aria-hidden="true" />
       {user && <Suspense fallback={null}><ReauthPrompt /></Suspense>}
       <div className="min-h-screen lg:grid lg:grid-cols-[276px_1fr]">
@@ -439,7 +440,7 @@ function Workspace({ uid, user }: { uid: string; user: AuthUser | null }) {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8 lg:py-10">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8 lg:py-10 focus:outline-none">
           <div className="mb-4 hidden items-center justify-end gap-2 lg:flex">
             <button type="button" onClick={() => go('employers')} data-testid="workspace-top-employers-btn" className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card-solid px-4 text-xs font-medium text-foreground hover:bg-muted cursor-pointer">
               <Building2 size={14} className="text-primary" /> For Employers
